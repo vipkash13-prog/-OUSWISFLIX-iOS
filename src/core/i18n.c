@@ -64,16 +64,17 @@ int i18n_init(const char *assetDir, const char *want) {
   first_run_defaults();
   if (dict) { cJSON_Delete(dict); dict = NULL; }
   /* <lang>.json, then every <lang>.<part>.json beside it (each feature ships its own strings) */
-  if (strcmp(lang, "en")) {
+  { /* OUSWISFLIX: English too, for its own words (en.ouswisflix.json); English has no other file */
     char dir[1100], p[1400]; snprintf(dir, sizeof dir, "%s/i18n", assetDir);
     snprintf(p, sizeof p, "%s/%s.json", dir, lang); char *t = read_all(p); if (t) { dict = cJSON_Parse(t); free(t); }
     if (!dict) dict = cJSON_CreateObject();
-    DIR *d = opendir(dir); struct dirent *e; size_t ll = strlen(lang);
-    while (d && (e = readdir(d))) {
-      size_t n = strlen(e->d_name);
-      if (n <= ll + 6 || strncmp(e->d_name, lang, ll) || e->d_name[ll] != '.' || strcmp(e->d_name + n - 5, ".json") || n == ll + 5) continue;
-      snprintf(p, sizeof p, "%s/%s", dir, e->d_name); char *x = read_all(p); if (!x) continue;
-      cJSON *part = cJSON_Parse(x); free(x); if (!part) { fprintf(stderr, "[i18n] bad %s\n", e->d_name); continue; }
+    DIR *d = opendir(dir); struct dirent *e; size_t ll = strlen(lang); int last = 0; char lastName[64]; snprintf(lastName, sizeof lastName, "%s.ouswisflix.json", lang);
+    while (d && ((e = readdir(d)) || !last)) { const char *nm; if (e) nm = e->d_name; else { last = 1; nm = lastName; } /* OUSWISFLIX: its own words last, so they win */
+      if (e && !strcmp(nm, lastName)) continue;
+      size_t n = strlen(nm);
+      if (n <= ll + 6 || strncmp(nm, lang, ll) || nm[ll] != '.' || strcmp(nm + n - 5, ".json") || n == ll + 5) continue;
+      snprintf(p, sizeof p, "%s/%s", dir, nm); char *x = read_all(p); if (!x) continue;
+      cJSON *part = cJSON_Parse(x); free(x); if (!part) { fprintf(stderr, "[i18n] bad %s\n", nm); continue; }
       cJSON *it; cJSON_ArrayForEach(it, part) if (cJSON_IsString(it) && it->string) { cJSON_DeleteItemFromObjectCaseSensitive(dict, it->string); cJSON_AddStringToObject(dict, it->string, it->valuestring); }
       cJSON_Delete(part);
     }

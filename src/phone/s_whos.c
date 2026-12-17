@@ -259,7 +259,7 @@ static Screen page = { .key = p_key, .tick = p_tick, .draw = p_draw, .text = p_t
 
 /* ---- whos.h ---- */
 void whos_person_refresh(void) {
-  const char *lang = getenv("SB_LANG") ? getenv("SB_LANG") : store_get("uiLang", "auto"), *want = strcmp(lang, "auto") ? lang : i18n_tv_lang();
+  const char *lang = getenv("SB_LANG") ? getenv("SB_LANG") : store_get("uiLang", "ar"), *want = strcmp(lang, "auto") ? lang : i18n_tv_lang();
   if (strcmp(want, i18n_lang())) { i18n_init(plat_asset_dir(), lang); text_set_rtl(i18n_rtl()); text_gc(); }
   accent_apply(); app_refresh_boards(); }
 void whos_init(void) { profiles_on_switch(whos_person_refresh); }

@@ -624,10 +624,8 @@ static void g_draw(void) {
   float kb = clampf(KB_H / (SB_H * 0.3f), 0, 1), y = side ? fmaxf(INS_T + 24, (SB_H - 340) / 2) : INS_T + SB_H * 0.1f * (1 - kb) + 24 * kb; /* the keyboard up: the mark goes to the top, still there */
   gfx_opacity_push(in);
   /* the mark: the play sign and the name on a bubble of the bar's liquid glass, hugging them */
-  { float h = 92, ic = 52, tw = text_width("ORIGIN", 30, 800, 12), w = 30 + ic + 18 + tw + 30 - 12, x = X - 6; gfx_offset_push(0, 16 * (1 - in));
-    ph_liquid_bubble(x, y, w, h, h / 2, 0);
-    gfx_rrect_v(x + 30, y + (h - ic) / 2, ic, ic, ic / 2, RGB(0x6a, 0x45, 0xe0), RGB(0x2f, 0x1a, 0x9e)); { float S = ic * 512 / 264.0f, cx = x + 30 + ic / 2, cy = y + h / 2; icon_draw("o_play", cx - S * 256 / 512, cy - S * 226 / 512, S, WHITE_A(255)); }
-    text_draw("ORIGIN", x + 30 + ic + 18, y + h / 2 - text_line_height(30) / 2.0f, 30, 800, WHITE_A(250), 12, 0, ALIGN_LEFT); gfx_offset_pop(); y += h + SB_H * 0.07f * (1 - kb) + 36 * kb;
+  { float h = 92, ic = 60, wh = 34, tw = ox_wordmark(0, 0, wh, 0), x = X - 6; gfx_offset_push(0, 16 * (1 - in)); /* OUSWISFLIX: its own mark and name, no glass bubble behind them */
+    ox_mark(x, y + (h - ic) / 2, ic, 14); ox_wordmark(x + ic + 18, y + h / 2 - wh / 2, wh, 1); (void)tw; gfx_offset_pop(); y += h + SB_H * 0.07f * (1 - kb) + 36 * kb;
     if (KB_H > 0 && !side) { float need = 96 + 84 + 108 + 128 + 84 + (G.err[0] ? 60 : 0), over = y + need - (SB_H - KB_H - 24); if (over > 0) y -= over; } } /* the rest above the keyboard (under the mark if it must) */
   { float k = ease_apply(EASE_OUT, (t - 0.08f) / 0.7f); gfx_offset_push(0, 22 * (1 - k));
     text_draw(T("Sign in"), X, y, 76, 800, WHITE_A(255), -2.2f, W, ALIGN_START); y += 96;

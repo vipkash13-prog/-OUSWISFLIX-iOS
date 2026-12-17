@@ -1,0 +1,101 @@
+name: بناء OUSWISFLIX للآيفون
+
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+
+      # Xcode 16 (the iOS 18 SDK, the one the source project is tested on). An app built with a newer SDK than iOS 26's
+      # must use window scenes on the iPhone or it does not open; this one uses them on the iPad only.
+      - name: اختيار إكس كود
+        run: |
+          X=$(ls -d /Applications/Xcode_16.4.app 2>/dev/null || ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1 || true)
+          [ -n "$X" ] || X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          [ -n "$X" ] && sudo xcode-select -s "$X/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+
+      - name: ذاكرة البناء
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/origin-build/src
+            ~/origin-build/mac
+            ~/origin-build/engine
+            ~/origin-build/gopeed/src
+            ~/origin-build/ffmpeg
+            ~/origin-build/ios/vlckit
+            ~/origin-build/ios/deps
+            ~/origin-build/ios/work
+          key: ios-v1-${{ runner.os }}-${{ hashFiles('tools/ios/build-deps.sh', 'tools/ios/sdl-scenes.patch', 'tools/ios/jthread_compat.h', 'tools/engine/**', 'tools/gopeed/**', 'tools/dts/**', 'tools/dovi/**', 'tools/ouswisflix/ci-build-ios.sh') }}
+          restore-keys: ios-v1-${{ runner.os }}-
+
+      - name: البناء
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          SB_EXTRA_CFLAGS: -DSB_BUILD_NO=${{ github.run_number }}   # (the build's number in Settings > About)
+        run: bash tools/ouswisflix/ci-build-ios.sh
+
+      - name: فحص الملف
+        run: |
+          set -e
+          IPA=dist/OUSWISFLIX.ipa
+          unzip -l "$IPA" | grep -E 'Payload/[^/]+/(StremioOrigin|Info.plist|AppIcon60x60@3x.png)$|Frameworks/[^/]+/$' || true
+          rm -rf /tmp/chk && mkdir -p /tmp/chk && unzip -q "$IPA" -d /tmp/chk
+          P=$(ls -d /tmp/chk/Payload/*.app)
+          for k in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString CFBundleVersion MinimumOSVersion DTSDKName; do echo "$k: $(/usr/libexec/PlistBuddy -c "Print :$k" "$P/Info.plist" 2>/dev/null || echo '-')"; done
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$P/Info.plist")" = io.ouswis.flix.ios ]
+          lipo -info "$P/StremioOrigin"; otool -l "$P/StremioOrigin" | grep -A4 LC_BUILD_VERSION | head -5
+          if strings "$P/StremioOrigin" | grep -q 'ko-fi.com\|discord.gg/SJE'; then echo "warning: a source project's support link is still in the program"; fi
+          shasum -a 256 "$IPA"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ouswisflix-ipa
+          path: |
+            dist/OUSWISFLIX.ipa
+            dist/parts.txt
+          retention-days: 1
+
+  test-release:
+    needs: ipa
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ouswisflix-ipa
+          path: dist
+      - name: تحديث الإصدار التجريبي ouswisflix-ios-test (ليس إصداراً رسمياً)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          set -e
+          sha256sum dist/OUSWISFLIX.ipa
+          N="نسخة تجريبية للآيفون، ليست إصداراً رسمياً، وغير موقّعة (توقّعها بشهادتك). من البناء رقم ${{ github.run_number }} (الفرع ${{ github.ref_name }}، الالتزام ${GITHUB_SHA::10})."
+          N="$N"$'\n\n'"$(sed 's/^/- /' dist/parts.txt)"
+          if gh release view ouswisflix-ios-test -R "$R" >/dev/null 2>&1; then
+            gh release edit ouswisflix-ios-test -R "$R" --prerelease --title ouswisflix-ios-test --notes "$N"
+            gh release upload ouswisflix-ios-test dist/OUSWISFLIX.ipa -R "$R" --clobber
+          else
+            gh release create ouswisflix-ios-test dist/OUSWISFLIX.ipa -R "$R" --prerelease --title ouswisflix-ios-test --notes "$N" --target "${{ github.sha }}"
+          fi
+          echo "https://github.com/$R/releases/download/ouswisflix-ios-test/OUSWISFLIX.ipa"

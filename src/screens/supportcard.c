@@ -85,6 +85,7 @@ static void selftest(void) {
     fprintf(stderr, "[supcard-selftest] %s: the close fade drew %d frames; closed, it added %d hit areas\n", ok ? "passed" : "FAILED", fadeDraws, added); exit(ok ? 0 : 3); }
   else if (app_now() > 40) { fprintf(stderr, "[supcard-selftest] FAILED: the card did not show and close\n"); exit(3); } }
 void supportcard_tick(void) {
+  if (1) return; /* OUSWISFLIX: the source project's own "support the project" card is not shown in this app */
   selftest();
   if (C.open && !C.closing && player_open()) { close_card(0); /* a film started under it (the card opened as Continue Watching was tapped): it goes, as Maybe later; over the player it could not be touched */
 #ifdef SB_PHONE

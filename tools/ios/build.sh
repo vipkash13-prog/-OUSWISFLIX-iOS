@@ -62,7 +62,8 @@ CC="cc $TGT"; CXX="c++ $TGT"; AR=ar
 grep -q "SDL_GetPerformanceCounter(); if (pc0) dt" "$ROOT/src/main.c" || { echo "src/main.c: the phone's real-time frame clock (#ifdef SB_PHONE before the 60 Hz snap) is missing"; exit 1; }
 GITREV=$(git -C "$ROOT" rev-parse --short=10 HEAD 2>/dev/null || echo unknown)$(git -C "$ROOT" diff --quiet HEAD -- src 2>/dev/null || echo "+$(git -C "$ROOT" diff HEAD -- src | shasum | cut -c1-6)")
 VER="$(sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' "$ROOT/ios/appinfo.json" | head -1)"
-DEFS="-DSB_GITREV=\"$GITREV\" -DSB_PHONE=1 -DSB_IOS=1 -DSB_APP_ID=\"app.stremioorigin.ios\" -DSB_VERSION=\"$VER\" -DSB_REPO=\"ios\" -DSB_PKG_PREFIX=\"stremio-origin-ios-\" -DSB_PKG_SUFFIX=\".ipa\""
+DEFS="-DSB_GITREV=\"$GITREV\" -DSB_PHONE=1 -DSB_IOS=1 -DSB_APP_ID=\"io.ouswis.flix.ios\" -DSB_VERSION=\"$VER\" -DSB_GH_OWNER=\"vipkash13-prog\" -DSB_REPO=\"-OUSWISFLIX-iOS\" -DSB_PKG_PREFIX=\"OUSWISFLIX-ios-\" -DSB_PKG_SUFFIX=\".ipa\""   # OUSWISFLIX: its own id, and its own releases for updates
+DEFS="$DEFS ${SB_EXTRA_CFLAGS:-}"   # OUSWISFLIX: the build machine adds the test build's number (-DSB_BUILD_NO=...)
 [ "${SB_RELEASE:-0}" = 1 ] && DEFS="$DEFS -DSB_RELEASE=1"   # (a release: no development launch switches such as devPlay)
 INC="-I$B $CHKINC -I$ROOT/src/phone/ios/include -I$D/include -I$ROOT/src -I$TP/freetype/include -I$TP/harfbuzz/src -I$TP/fribidi/lib -I$TP/config/fribidi -I$TP/cjson -I$TP/stb -I$TP/qrcodegen -I$TP/webp -I$TP/crypto -I$TP/libass"
 CFLAGS="$OPT -std=c11 -D_GNU_SOURCE -D_DARWIN_C_SOURCE $DEFS -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -include $ROOT/src/phone/ios/dlshim.h $INC"
@@ -82,7 +83,7 @@ def arr(name):
 body = '/* made by tools/build.sh from the private keys file: never commit */\n' + arr('TRAKT_CLIENT_ID') + arr('TMDB_API_KEY')
 # the crash relay's address (tools/crashrelay): only in a build asked to send (SB_IOS_CRASH=1: CRASH_URL from the keys
 # file; or $SB_CRASH_URL), never by default: no build that sends goes on a device until the owner says so (SHARE 38)
-crash = os.environ.get('SB_CRASH_URL') or (kv.get('CRASH_URL', '') if os.environ.get('SB_IOS_CRASH') == '1' else '')
+crash = ''   # OUSWISFLIX: crash and device reports off for good: no relay address in any build
 if crash and not ((crash.startswith('https://') or crash.startswith('http://127.0.0.1:')) and all(c.isalnum() or c in ':/.-_' for c in crash)): crash = ''
 body += '#define SB_CRASH_URL "%s"\n' % crash
 if not os.path.isfile(out) or open(out).read() != body: open(out, 'w').write(body)

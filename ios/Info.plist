@@ -3,10 +3,10 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
-	<key>CFBundleDisplayName</key><string>Stremio Origin</string>
-	<key>CFBundleName</key><string>Stremio Origin</string>
+	<key>CFBundleDisplayName</key><string>OUSWISFLIX</string>
+	<key>CFBundleName</key><string>OUSWISFLIX</string>
 	<key>CFBundleExecutable</key><string>StremioOrigin</string>
-	<key>CFBundleIdentifier</key><string>app.stremioorigin.ios</string>
+	<key>CFBundleIdentifier</key><string>io.ouswis.flix.ios</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>@VERSION@</string>
@@ -35,7 +35,7 @@
 			<key>UIWindowSceneSessionRoleExternalDisplay</key><array><dict><key>UISceneConfigurationName</key><string>External</string><key>UISceneDelegateClassName</key><string>SBSceneDelegate</string></dict></array>
 		</dict>
 	</dict>
-	<key>NSUserActivityTypes~ipad</key><array><string>app.stremioorigin.film</string></array>
+	<key>NSUserActivityTypes~ipad</key><array><string>io.ouswis.flix.ios.film</string></array>
 	<!-- the launch picture: the app's mark on the dark page (iOS 14 on); older systems take the plain pictures below -->
 	<key>UILaunchScreen</key><dict><key>UIImageName</key><string>LaunchMark</string><key>UIImageRespectsSafeAreaInsets</key><false/></dict>
 	<key>UILaunchImages</key><array>@LAUNCHIMAGES@</array>
@@ -49,7 +49,7 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key><true/>
 	<!-- streams and addons come over plain http too, and so do the TVs and the app's own local server -->
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/><key>NSAllowsLocalNetworking</key><true/></dict>
-	<key>NSLocalNetworkUsageDescription</key><string>Stremio Origin looks for your TVs on this Wi-Fi so you can play on them.</string>
+	<key>NSLocalNetworkUsageDescription</key><string>OUSWISFLIX looks for your TVs on this Wi-Fi so you can play on them.</string>
 	<!-- downloads, the link to a TV and a stream served to another player go on when the app leaves the screen -->
 	<key>UIBackgroundModes</key><array><string>audio</string></array>
 	<!-- downloads are files the Files app shows, under On My iPhone -->

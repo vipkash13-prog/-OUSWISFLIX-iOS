@@ -93,7 +93,7 @@ const char *crashrep_logs_url(void) { static char u[300]; static int done;
 const char *crashrep_platform(void) { return PLATFORM; }
 const char *crashrep_arch(void) { return ARCH; }
 const char *crashrep_form(void) { return FORM; }
-int crashrep_available(void) { if (enabled < 0) enabled = SB_CRASH_URL[0] != 0 || getenv("SB_CRASH_DEV") != NULL; return enabled; } /* (SB_CRASH_DEV: development, the reports' machinery on a build without a relay, with SB_STATS_M for the summaries) */
+int crashrep_available(void) { (void)enabled; return 0; } /* OUSWISFLIX: crash and device reports off for good, in every build */ /* (SB_CRASH_DEV: development, the reports' machinery on a build without a relay, with SB_STATS_M for the summaries) */
 
 static char *read_file(const char *p, long *n) { FILE *f = fopen(p, "rb"); if (!f) return NULL; fseek(f, 0, SEEK_END); long s = ftell(f); if (s < 0) { fclose(f); return NULL; }
   char *b = malloc((size_t)s + 1); if (!b) { fclose(f); return NULL; } fseek(f, 0, SEEK_SET); size_t g = fread(b, 1, (size_t)s, f); fclose(f); b[g] = 0; if (n) *n = (long)g;

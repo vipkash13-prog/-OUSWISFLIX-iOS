@@ -704,8 +704,8 @@ static void side_draw(float cy, float r) {
   for (int a = 0; a < 2; a++) { sideBlock[a].max = 0; sideBlock[a].pos = 0; ph_drag(0, 0, SB_W, SB_H, &sideBlock[a], a); }
   glass_band(0, SB_H); gfx_shadow(x, top + 14, W, H, 34, 50, BLACK_A((int)(110 * k))); lglass_old(x, top, W, H, 34, RGBA(20, 18, 28, 205)); hit_shield(x, top, W, H);
   { float lx = x - m + PAD + 2 * r + 20, ls = 40, lc = cy; /* the app's mark before its name: the purple disc with its play sign, no tile behind it */
-    gfx_rrect_v(lx, lc - ls / 2, ls, ls, ls / 2, RGB(0x7B, 0x66, 0xFF), RGB(0x55, 0x3F, 0xE0)); icon_draw("p_play", lx + ls / 2 - ls * 0.27f, lc - ls * 0.3f, ls * 0.6f, WHITE_A(255)); lx += ls + 14;
-    text_draw("Stremio Origin", lx, cy - text_line_height(F_BODY) / 2.0f, F_BODY, 800, TXT, -0.2f, x + W - lx - 10, ALIGN_LEFT); } /* (beside its button, which stays where it was) */
+    ox_mark(lx, lc - ls / 2, ls, ls * 0.22f); lx += ls + 14; /* OUSWISFLIX: its own mark and name */
+    { float wh = 24, ww = ox_wordmark(0, 0, wh, 0), room = x + W - lx - 10; if (ww > room) wh *= room / ww; ox_wordmark(lx, cy - wh / 2, wh, 1); } } /* (beside its button, which stays where it was) */
   float cx0 = x + 14, cw = W - 28, vy0 = cy + r + 18, vh = top + H - 14 - vy0, rh = 80; sideC0 = vy0; sideC1 = vy0 + vh;
   ph_drag(x, vy0, W, vh, &sideV, 1); scroll_tick(&sideV); gfx_clip_push(x, vy0, W, vh); float y = vy0 + 4 - sideV.pos;
   static const char *IC[4] = { "ph_home", "ph_lib", "ph_down", "ph_search" }; const char *LB[4] = { T("Home"), T("Library"), T("Downloads"), T("Search") }; int at = pill_at();

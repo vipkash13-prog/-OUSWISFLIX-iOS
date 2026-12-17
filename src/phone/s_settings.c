@@ -202,7 +202,7 @@ static void swatch_act(int i, int b) { (void)b; store_set("accent", i == 0 ? "lo
 #include "core/applog.h"
 #include "core/crashrep.h"
 #ifdef SB_REPO
-#define SB_ISSUES "https://github.com/stremio-origin/" SB_REPO "/issues/new" /* the app's own repository (iPhone: ios, Android: android-phone) */
+#define SB_ISSUES "https://github.com/" SB_GH_OWNER "/" SB_REPO "/issues/new" /* OUSWISFLIX: its own repository */ // /* the app's own repository (iPhone: ios, Android: android-phone) */
 #else
 #define SB_ISSUES "https://github.com/stremio-origin/android-phone/issues/new" /* the phone app's own repository */
 #endif
@@ -244,9 +244,9 @@ static void lg_draw(float a) {
 static const PhSheet lgSheet = { lg_draw, NULL, NULL };
 static void logs_act(int a, int b) { (void)a; (void)b; LG.state = 2; LG.out[0] = 0; ph_sheet_open(&lgSheet); } /* (the reason first: lg_reason starts the share) */
 static void tmdb_act(int a, int b) { (void)a; (void)b; tmdb_key_clear(); toast(T("Titles and descriptions in English"), 2000, NULL); }
-static void lang_pick(int i) { if (i < 0 || i >= i18n_lang_count() + 1) return; store_set("uiLang", i == 0 ? "auto" : i18n_lang_code(i - 1)); store_flush(); toast(T("The app restarts in the new language"), 2000, NULL); i18n_init(plat_asset_dir(), store_get("uiLang", "auto")); text_set_rtl(i18n_rtl()); }
-static void lang_row(int i, int b) { (void)b; const char *cur = store_get("uiLang", "auto"); const char *code = i ? i18n_lang_code(i - 1) : "auto"; if (strcmp(cur, code)) lang_pick(i); }
-__attribute__((unused)) static void lang_act(int a, int b) { (void)a; (void)b; const char *lines[40]; static char buf[40][64]; int n = i18n_lang_count(); if (n > 80) n = 80; snprintf(buf[0], 64, "%s", T("Auto")); lines[0] = buf[0]; const char *cur = store_get("uiLang", "auto"); int c = 0;
+static void lang_pick(int i) { if (i < 0 || i >= i18n_lang_count() + 1) return; store_set("uiLang", i == 0 ? "auto" : i18n_lang_code(i - 1)); store_flush(); toast(T("The app restarts in the new language"), 2000, NULL); i18n_init(plat_asset_dir(), store_get("uiLang", "ar")); text_set_rtl(i18n_rtl()); }
+static void lang_row(int i, int b) { (void)b; const char *cur = store_get("uiLang", "ar"); const char *code = i ? i18n_lang_code(i - 1) : "auto"; if (strcmp(cur, code)) lang_pick(i); }
+__attribute__((unused)) static void lang_act(int a, int b) { (void)a; (void)b; const char *lines[40]; static char buf[40][64]; int n = i18n_lang_count(); if (n > 80) n = 80; snprintf(buf[0], 64, "%s", T("Auto")); lines[0] = buf[0]; const char *cur = store_get("uiLang", "ar"); int c = 0;
   for (int i = 0; i < n; i++) { snprintf(buf[i + 1], 64, "%s", i18n_lang_name(i18n_lang_code(i))); lines[i + 1] = buf[i + 1]; if (!strcmp(cur, i18n_lang_code(i))) c = i + 1; } choices_open(T("Language"), lines, n + 1, c, lang_pick); }
 
 void pplat_haptic(void);
@@ -543,16 +543,13 @@ static float main_list(float y) {
       nav_row(y, "ph_down", TINT_BLUE, T("Downloads"), NULL, P_DL); y = grp_end();
       y += head(y, T("Screens")); grp(y, 2);
       nav_row(y, "st_look", TINT_PURPLE, T("Appearance"), T("Accent colour"), P_LOOK); y += RH;
-      { const char *cur = store_get("uiLang", "auto"); nav_row(y, "st_lang", TINT_TEAL, T("Language"), !strcmp(cur, "auto") ? T("Auto") : i18n_lang_name(cur), P_LANG); } y = grp_end();
+      { const char *cur = store_get("uiLang", "ar"); nav_row(y, "st_lang", TINT_TEAL, T("Language"), !strcmp(cur, "auto") ? T("Auto") : i18n_lang_name(cur), P_LANG); } y = grp_end();
       int sup = welcome_support_url()[0] != 0, gh = welcome_github_url()[0] != 0; y += head(y, T("Account and system")); grp(y, 3);
       { char n[16]; snprintf(n, sizeof n, "%d", sb_addon_on_count()); nav_row(y, "st_addon", TINT_PINK, T("Addons"), T1("{n} on", "n", n), P_ADDONS); y += RH; }
       { int ts = scrobble_state(); nav_row(y, "trakt", RGB(0x64, 0x38, 0xd0), "Trakt", ts == TRAKT_LINKED ? (scrobble_user()[0] ? scrobble_user() : T("Connected")) : NULL, P_TRAKT); y += RH; }
-      { const char *av = update_avail(); nav_row(y, "st_about", av ? TINT_GREEN : TINT_GREY, T("About"), av ? T1("Version {v} is available", "v", av) : T("Version, updates, logs and support"), P_ABOUT); if (av) gfx_circle(gx + gw - 26 - 32 - 22, y + RH / 2, 8, RGB(0x34, 0xc7, 0x59)); } /* (a newer version out: its green dot, beside the row that installs it) */
+      { const char *av = update_avail(); nav_row(y, "st_about", av ? TINT_GREEN : TINT_GREY, T("About"), av ? T1("Version {v} is available", "v", av) : T("Version, updates and logs"), P_ABOUT); if (av) gfx_circle(gx + gw - 26 - 32 - 22, y + RH / 2, 8, RGB(0x34, 0xc7, 0x59)); } /* (a newer version out: its green dot, beside the row that installs it) */
       y = grp_end();
-      { y += head(y, T("Support the project")); grp(y, 1 + sup + gh); /* under About, on the first page, with its own heading */
-        act_row(y, "discord", RGB(0x58, 0x65, 0xf2), T("Join our Discord"), NULL, url_act, 2); y += RH;
-        if (sup) { act_row(y, "ph_heart", TINT_PINK, T("Support on Ko-fi"), NULL, url_act, 0); y += RH; }
-        if (gh) { act_row(y, "ph_star", TINT_GOLD, T("Star on GitHub"), NULL, url_act, 1); y += RH; } y = grp_end(); }
+      (void)sup; (void)gh; (void)url_act; /* OUSWISFLIX: the source project's support, Ko-fi, GitHub star and Discord rows are not shown */
       /* the account at the foot: the address, and on its right the way out (or in) */
       { grp(y, 1); const char *em = in ? sb_user_email() : T("Not signed in"); float x = gx + 26; icon_draw("st_user", x, y + RH / 2 - 22, 44, WHITE_A(215));
         text_draw(em, x + 70, y + RH / 2 - text_line_height(F_BODY) / 2.0f, F_BODY, 700, TXT, 0, gw - 26 - 80 - 110, ALIGN_START);
@@ -681,7 +678,7 @@ static float page_body(int pg, float y, const char **titleOut) { const char *tit
         y += h + 30; }
       break;
     case P_LANG: title = T("Language"); { int keyRow = !tmdb_builtin();
-      { const char *cur = store_get("uiLang", "auto"); int n = i18n_lang_count(); if (n > 39) n = 39; /* every language at once, the one in use ticked: a tap picks it */
+      { const char *cur = store_get("uiLang", "ar"); int n = i18n_lang_count(); if (n > 39) n = 39; /* every language at once, the one in use ticked: a tap picks it */
         grp(y, n + 1); for (int i = 0; i <= n; i++) { const char *code = i ? i18n_lang_code(i - 1) : "auto"; int on = !strcmp(cur, code); rres = 90; row_base(y, NULL, 0, i ? i18n_lang_name(code) : T("Auto"), NULL, RH);
           if (on) icon_draw("ph_check", gx + gw - 26 - 40, y + RH / 2 - 20, 40, ACC2); hit_act(gx, y, gw, RH, lang_row, i, 0); y += RH; } y = grp_end(); }
       if (keyRow) { grp(y, 1 + (tmdb_has_key() ? 1 : 0)); }
@@ -697,8 +694,14 @@ static float page_body(int pg, float y, const char **titleOut) { const char *tit
       break; }
     case P_ABOUT: { title = T("About"); const char *av = update_avail(); int st = update_state();
       /* the app: its mark and version */
-      { float cx = SB_W / 2; gfx_rrect_v(cx - 56, y, 112, 112, 56, RGB(0x6a, 0x45, 0xe0), RGB(0x2f, 0x1a, 0x9e)); icon_draw("o_play", cx - 40, y + 14, 84, WHITE_A(255));
-        text_draw("Stremio Origin", cx, y + 132, F_H2, 800, TXT, -0.3f, 0, ALIGN_CENTER); text_draw(T1("Version {v}", "v", update_current()), cx, y + 180, F_SMALL, 600, TXT3, 0, 0, ALIGN_CENTER); y += 240; }
+      { float cx = SB_W / 2; ox_mark(cx - 56, y, 112, 26); /* OUSWISFLIX: its own mark and name, the source it is built on and its licence */
+        { float wh = 30, ww = ox_wordmark(0, 0, wh, 0); ox_wordmark(cx - ww / 2, y + 132 + text_line_height(F_H2) / 2.0f - wh / 2, wh, 1); }
+        { char vv[64]; snprintf(vv, sizeof vv, "%s", update_current());
+#ifdef SB_BUILD_NO
+          { size_t L = strlen(vv); snprintf(vv + L, sizeof vv - L, " (%d)", SB_BUILD_NO); } /* (the test build's number beside the version) */
+#endif
+          text_draw(T1("Version {v}", "v", vv), cx, y + 180, F_SMALL, 600, TXT3, 0, 0, ALIGN_CENTER); }
+        text_draw(T("Based on Stremio Origin, GPL-3.0"), cx, y + 214, F_SMALL - 2, 500, TXT3, 0, SB_W - 2 * PAD, ALIGN_CENTER); y += 274; }
       int cr = crashrep_available(), nr = 2 + (av ? 1 : 0) + (update_note_count() || 1 ? 1 : 0) + cr; grp(y, nr);
       if (av) { act_row(y, "st_update", TINT_GREEN, st == UPD_INSTALLING ? T1("Installing version {v}…", "v", av) : T1("Install version {v}", "v", av), update_msg()[0] ? update_msg() : T("Downloads, checks and installs it; the app opens again by itself"), install_act, 0); y += RH; }
       act_row(y, "st_update", TINT_BLUE, T("Check for updates"), st == UPD_CHECKING ? T("Checking for updates…") : st == UPD_ERROR ? T("Could not check for updates") : av ? T1("Version {v} is available", "v", av) : st == UPD_NONE ? T("You have the latest version") : "", check_act, 0); y += RH;

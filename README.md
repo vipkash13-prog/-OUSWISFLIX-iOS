@@ -1,3 +1,14 @@
+# OUSWISFLIX للآيفون والآيباد
+
+نسخة أوسويس فليكس للآيفون، مبنية على [Stremio Origin for iPhone and iPad](https://github.com/stremio-origin/ios) برخصة GPL-3.0 (انظر LICENSE). الكود الأصلي غير المعدّل هو أول التزام في الفرع الرئيسي، وتعديلات أوسويس فليكس في فرع مستقل.
+
+- معرّف التطبيق: `io.ouswis.flix.ios`
+- ملف التثبيت يُبنى غير موقّع (`.github/workflows/build-ios.yml` ← `tools/ouswisflix/ci-build-ios.sh`)، ويُوقَّع عند التثبيت.
+- التقارير اليومية وتقارير الأعطال معطّلة نهائياً.
+- لا يستخدم أي شعار أو اسم أو صورة لـ Netflix.
+
+---
+
 ![Stremio Origin](docs/header-rounded.png)
 
 <p align="center">

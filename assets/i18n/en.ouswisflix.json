@@ -1,0 +1,15 @@
+{
+ "Stremio Origin is a debrid-only build: it doesn't include a torrent (P2P) engine, so this link can't be played directly.": "OUSWISFLIX is a debrid-only build: it doesn't include a torrent (P2P) engine, so this link can't be played directly.",
+ "Stremio Origin closed unexpectedly": "OUSWISFLIX closed unexpectedly",
+ "Stremio Origin is not installed on this TV.": "OUSWISFLIX is not installed on this TV.",
+ "The TV could not open Stremio Origin.": "The TV could not open OUSWISFLIX.",
+ "Stremio Origin is open on {tv}": "OUSWISFLIX is open on {tv}",
+ "Android TV: opening the app from the phone comes in the next version. Open Stremio Origin on the TV for now.": "Android TV: opening the app from the phone comes in the next version. Open OUSWISFLIX on the TV for now.",
+ "Opening Stremio Origin…": "Opening OUSWISFLIX…",
+ "Install Stremio Origin on this TV": "Install OUSWISFLIX on this TV",
+ "Open Stremio Origin on this TV first": "Open OUSWISFLIX on this TV first",
+ "Stremio Origin is not on this TV": "OUSWISFLIX is not on this TV",
+ "Stremio Origin is not open on this TV": "OUSWISFLIX is not open on this TV",
+ "Enjoying Stremio Origin?": "Enjoying OUSWISFLIX?",
+ "Allow installs from Stremio Origin, then install again": "Allow installs from OUSWISFLIX, then install again"
+}

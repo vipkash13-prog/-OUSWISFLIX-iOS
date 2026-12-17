@@ -233,4 +233,7 @@ int   pplat_atv_pair_start(const char *ip, const char *name); /* 0: the TV shows
 int   pplat_atv_pair_finish(const char *code);                /* 0 paired, 1 not that code, -1 failed */
 void  pplat_atv_pair_close(void);
 int   pplat_progress(char *key, int cap, double *pos, double *dur, int *state);
+/* OUSWISFLIX: its mark and name (src/phone/ouswisflix.c) */
+void ox_mark(float x, float y, float s, float r);
+float ox_wordmark(float x, float y, float h, int draw);
 #endif

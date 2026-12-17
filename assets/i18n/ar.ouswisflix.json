@@ -1,0 +1,17 @@
+{
+ "Stremio Origin is a debrid-only build: it doesn't include a torrent (P2P) engine, so this link can't be played directly.": "OUSWISFLIX إصدار يعتمد على debrid فقط: لا يتضمّن محرّك تورنت (P2P)، لذا لا يمكن تشغيل هذا الرابط مباشرة.",
+ "Stremio Origin closed unexpectedly": "توقّف OUSWISFLIX فجأة",
+ "Stremio Origin is not installed on this TV.": "تطبيق OUSWISFLIX غير مثبّت على هذا التلفاز.",
+ "The TV could not open Stremio Origin.": "تعذّر على التلفاز فتح OUSWISFLIX.",
+ "Stremio Origin is open on {tv}": "OUSWISFLIX مفتوح على {tv}",
+ "Android TV: opening the app from the phone comes in the next version. Open Stremio Origin on the TV for now.": "Android TV: فتح التطبيق من الهاتف سيتوفر في الإصدار القادم. افتح OUSWISFLIX على التلفاز في الوقت الحالي.",
+ "Opening Stremio Origin…": "جارٍ فتح OUSWISFLIX…",
+ "Install Stremio Origin on this TV": "ثبّت OUSWISFLIX على هذا التلفاز",
+ "Open Stremio Origin on this TV first": "افتح OUSWISFLIX على هذا التلفاز أولًا",
+ "Stremio Origin is not on this TV": "تطبيق OUSWISFLIX غير موجود على هذا التلفاز",
+ "Stremio Origin is not open on this TV": "تطبيق OUSWISFLIX غير مفتوح على هذا التلفاز",
+ "Enjoying Stremio Origin?": "هل يعجبك OUSWISFLIX؟",
+ "Allow installs from Stremio Origin, then install again": "اسمح بالتثبيت من OUSWISFLIX، ثم ثبّت مرة أخرى",
+ "Based on Stremio Origin, GPL-3.0": "مبني على Stremio Origin، برخصة GPL-3.0",
+ "Version, updates and logs": "الإصدار والتحديثات والسجلات"
+}

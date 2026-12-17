@@ -14,7 +14,7 @@
 #include <stdio.h>
 #include "phone/ios/ios.h"
 
-#define FILM_ACTIVITY @"app.stremioorigin.film"
+#define FILM_ACTIVITY @"io.ouswis.flix.ios.film"
 int ios_scenes(void) { static int on = -1; if (on < 0) { on = 0; if (@available(iOS 13.0, *)) on = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIApplicationSceneManifest"] != nil; } return on; }
 static UIWindow *sdl_window(void) { id d = UIApplication.sharedApplication.delegate; return [d respondsToSelector:@selector(window)] ? [d window] : nil; } /* (SDL's delegate answers with its window from the start, before plat_post_window) */
 static int is_film(UISceneSession *s, UISceneConnectionOptions *o) API_AVAILABLE(ios(13.0)) {

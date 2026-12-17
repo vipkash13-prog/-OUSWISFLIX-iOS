@@ -17,7 +17,7 @@
 #include "core/video.h"
 #include "phone/ios/ios.h"
 
-#define FILM_ACTIVITY @"app.stremioorigin.film"
+#define FILM_ACTIVITY @"io.ouswis.flix.ios.film"
 extern int player_open(void), player_shown(void), player_film_is_away(void); extern void player_film_away(int on), player_close_away(void), player_toggle_play(void), player_seek_to(double t), player_reapply_window(void), player_sub_text(char *o, size_t cap);
 /* what this window asks of the app, done between two of its frames (ios_film_tick), never inside UIKit's callbacks */
 enum { FC_AWAY = 1, FC_CLOSE = 2, FC_TOGGLE = 4, FC_SEEK = 8, FC_PAUSE = 16 };
