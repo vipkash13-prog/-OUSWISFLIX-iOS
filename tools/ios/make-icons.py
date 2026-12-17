@@ -46,7 +46,7 @@ for name, pts, scales in [('AppIcon20x20', 20, (1, 2)), ('AppIcon29x29', 29, (1,
 os.remove(master)
 # the launch mark (iOS 14 on) and the start cover's mark: the start screen's disc, 47 % of a 287-point square
 shutil.copyfile(os.path.join(HERE, 'ouswisflix-launch.png'), f'{out}/LaunchMark@2x.png');   # OUSWISFLIX: its own mark, 47 % of the square
- sips(f'{out}/LaunchMark@2x.png', f'{out}/LaunchMark@3x.png', 861); sips(f'{out}/LaunchMark@2x.png', f'{out}/splash_mark.png', 574)
+sips(f'{out}/LaunchMark@2x.png', f'{out}/LaunchMark@3x.png', 861); sips(f'{out}/LaunchMark@2x.png', f'{out}/splash_mark.png', 574)
 # iOS 12 and 13: a picture per screen size, the plain page (#0C0B11); without them the app is shown small, in a frame
 SIZES = [(320, 568, 2), (375, 667, 2), (414, 736, 3), (375, 812, 3), (414, 896, 2), (414, 896, 3), (768, 1024, 2), (810, 1080, 2), (834, 1112, 2), (834, 1194, 2), (1024, 1366, 2)]
 plist = []

@@ -87,6 +87,7 @@ if [ "${SB_DL:-1}" = 1 ]; then say "downloader"
 fi
 
 if [ "${SB_DOVI:-1}" = 1 ]; then say "Dolby Vision converter"
+  [ -x "$HOME/.cargo/bin/cargo" ] || { curl -fsSL --retry 3 https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null 2>&1 || true; }   # (Rust, for the converter: not on every build machine)
   if [ -x "$HOME/.cargo/bin/rustup" ]; then "$HOME/.cargo/bin/rustup" target add aarch64-apple-ios >/dev/null 2>&1 || true; fi
   if [ -x "$HOME/.cargo/bin/cargo" ] && bash "$ROOT/tools/ios/build-deps.sh" dovi; then part dovi built; else part dovi "FAILED: left out (Dolby Vision profile 7 plays as HDR10)"; fi
 fi
