@@ -1,0 +1,33 @@
+{
+ "_": "Info.plist's words in each language, as <lproj>.lproj/InfoPlist.strings (tools/ios/ipa.sh). The lproj names are iOS's: pt-PT for the app's pt, nb for its no; sr is the app's Latin script",
+ "NSLocalNetworkUsageDescription": {
+  "en": "Stremio Origin looks for your TVs on this Wi-Fi so you can play on them.",
+  "ar": "يبحث Stremio Origin عن أجهزة التلفاز على شبكة Wi-Fi هذه لتتمكن من التشغيل عليها.",
+  "bg": "Stremio Origin търси телевизорите ти в тази Wi-Fi мрежа, за да пускаш на тях.",
+  "cs": "Stremio Origin hledá vaše TV v této síti Wi-Fi, abyste na nich mohli přehrávat.",
+  "da": "Stremio Origin leder efter dine tv på dette Wi-Fi, så du kan afspille på dem.",
+  "de": "Stremio Origin sucht deine Fernseher in diesem WLAN, damit du auf ihnen abspielen kannst.",
+  "el": "Το Stremio Origin ψάχνει τις τηλεοράσεις σου σε αυτό το Wi-Fi, για να παίζεις σε αυτές.",
+  "es": "Stremio Origin busca tus TV en esta red Wi-Fi para que puedas reproducir en ellas.",
+  "fa": "Stremio Origin تلویزیون‌های شما را در این Wi-Fi پیدا می‌کند تا بتوانید روی آن‌ها پخش کنید.",
+  "fi": "Stremio Origin etsii televisiosi tästä Wi-Fi-verkosta, jotta voit toistaa niillä.",
+  "fr": "Stremio Origin cherche tes TV sur ce Wi-Fi pour pouvoir y lancer la lecture.",
+  "hr": "Stremio Origin traži tvoje TV-e na ovoj Wi-Fi mreži kako bi mogao reproducirati na njima.",
+  "hu": "A Stremio Origin megkeresi a TV-idet ezen a Wi-Fi-hálózaton, hogy lejátszhass rajtuk.",
+  "id": "Stremio Origin mencari TV kamu di Wi-Fi ini agar kamu bisa memutar di sana.",
+  "it": "Stremio Origin cerca le tue TV su questa rete Wi-Fi per poterci riprodurre i contenuti.",
+  "nl": "Stremio Origin zoekt je tv’s op dit wifi-netwerk zodat je erop kunt afspelen.",
+  "nb": "Stremio Origin ser etter TV-ene dine på dette Wi-Fi-nettet, så du kan spille av på dem.",
+  "pl": "Stremio Origin szuka Twoich telewizorów w tej sieci Wi-Fi, aby można było na nich odtwarzać.",
+  "pt-PT": "O Stremio Origin procura as suas TV nesta rede Wi-Fi para poder reproduzir nelas.",
+  "pt-BR": "O Stremio Origin procura suas TVs neste Wi-Fi para você assistir nelas.",
+  "ro": "Stremio Origin caută televizoarele dvs. în această rețea Wi-Fi, ca să puteți reda pe ele.",
+  "ru": "Stremio Origin ищет ваши телевизоры в этой сети Wi-Fi, чтобы воспроизводить на них.",
+  "sk": "Stremio Origin hľadá vaše televízory v tejto sieti Wi-Fi, aby ste na nich mohli prehrávať.",
+  "sr": "Stremio Origin traži vaše televizore na ovoj Wi-Fi mreži da biste mogli da reprodukujete na njima.",
+  "sv": "Stremio Origin letar efter dina TV-apparater i det här Wi-Fi-nätverket så att du kan spela upp på dem.",
+  "tr": "Stremio Origin, üzerinde oynatabilmeniz için bu Wi-Fi ağındaki TV’lerinizi arar.",
+  "uk": "Stremio Origin шукає ваші телевізори в цій мережі Wi-Fi, щоб відтворювати на них.",
+  "vi": "Stremio Origin tìm TV của bạn trên Wi-Fi này để bạn có thể phát trên đó."
+ }
+}

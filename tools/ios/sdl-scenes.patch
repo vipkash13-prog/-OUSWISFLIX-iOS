@@ -1,0 +1,89 @@
+SDL2 2.30.12, iOS: the SDL window inside the app's first UIWindowScene when the app has a scene manifest (iPadOS's
+windows); without one nothing changes. Applied by tools/ios/build-deps.sh to a copy of the source (patch -p1).
+
+--- a/src/video/uikit/SDL_uikitwindow.m
++++ b/src/video/uikit/SDL_uikitwindow.m
+@@ -82,6 +82,59 @@
+ }
+ 
+ @end
++
++#if !TARGET_OS_TV
++/* Scenes (iOS 13+): an app whose Info.plist has a UIApplicationSceneManifest is scene based, and a window shows only
++   inside a UIWindowScene. Without the manifest nothing here is used. */
++static BOOL UIKit_UsesScenes(void)
++{
++    static int uses = -1;
++    if (uses < 0) {
++        uses = 0;
++        if (@available(iOS 13.0, *)) {
++            uses = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"UIApplicationSceneManifest"] != nil;
++        }
++    }
++    return uses ? YES : NO;
++}
++
++/* The connected application scene the SDL window belongs in, the most active one first. A session whose userInfo
++   has "SDL_NoWindow" is the app's own (a window of its own making) and is passed over. */
++static UIWindowScene *UIKit_FindAppScene(void) API_AVAILABLE(ios(13.0))
++{
++    UIWindowScene *best = nil;
++    int bestRank = -1;
++    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
++        int rank;
++        if (![scene isKindOfClass:[UIWindowScene class]] || ![scene.session.role isEqualToString:UIWindowSceneSessionRoleApplication]) {
++            continue;
++        }
++        if (scene.session.userInfo[@"SDL_NoWindow"] != nil) {
++            continue;
++        }
++        rank = scene.activationState == UISceneActivationStateForegroundActive ? 3 : scene.activationState == UISceneActivationStateForegroundInactive ? 2 : scene.activationState == UISceneActivationStateBackground ? 1 : 0;
++        if (rank > bestRank) {
++            best = (UIWindowScene *)scene;
++            bestRank = rank;
++        }
++    }
++    return best;
++}
++
++/* UIKit connects the first scene after the app has finished launching, which may be after SDL_main has started:
++   the run loop is turned until it is there (at most `seconds`). None by then (a launch in the background): the
++   window is made without one, and the app attaches it (window.windowScene) once a scene connects. */
++static UIWindowScene *UIKit_WaitForAppScene(double seconds) API_AVAILABLE(ios(13.0))
++{
++    const CFAbsoluteTime until = CFAbsoluteTimeGetCurrent() + seconds;
++    UIWindowScene *scene = UIKit_FindAppScene();
++    while (!scene && CFAbsoluteTimeGetCurrent() < until) {
++        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.02, TRUE);
++        scene = UIKit_FindAppScene();
++    }
++    return scene;
++}
++#endif /* !TARGET_OS_TV */
+ 
+ 
+ static int SetupWindowData(_THIS, SDL_Window *window, UIWindow *uiwindow, SDL_bool created)
+@@ -207,7 +260,22 @@
+ 
+         /* ignore the size user requested, and make a fullscreen window */
+         /* !!! FIXME: can we have a smaller view? */
+-        uiwindow = [[SDL_uikitwindow alloc] initWithFrame:data.uiscreen.bounds];
++        uiwindow = nil;
++#if !TARGET_OS_TV
++        /* an app with a scene manifest: the window goes into its first window scene (waited for if none is connected
++           yet); without a manifest (or before iOS 13) as before */
++        if (data.uiscreen == [UIScreen mainScreen] && UIKit_UsesScenes()) {
++            if (@available(iOS 13.0, *)) {
++                UIWindowScene *scene = UIKit_WaitForAppScene(5.0);
++                if (scene) {
++                    uiwindow = [[SDL_uikitwindow alloc] initWithWindowScene:scene];
++                }
++            }
++        }
++#endif
++        if (!uiwindow) {
++            uiwindow = [[SDL_uikitwindow alloc] initWithFrame:data.uiscreen.bounds];
++        }
+ 
+         /* put the window on an external display if appropriate. */
+         if (data.uiscreen != [UIScreen mainScreen]) {

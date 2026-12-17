@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleDisplayName</key><string>Stremio Origin</string>
+	<key>CFBundleName</key><string>Stremio Origin</string>
+	<key>CFBundleExecutable</key><string>StremioOrigin</string>
+	<key>CFBundleIdentifier</key><string>app.stremioorigin.ios</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>@VERSION@</string>
+	<key>CFBundleVersion</key><string>@BUILD@</string>
+	<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+	<key>LSRequiresIPhoneOS</key><true/>
+	<key>MinimumOSVersion</key><string>@MINOS@</string>
+	<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+	<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
+	<key>DTPlatformName</key><string>iphoneos</string>
+	<!-- every way round, on a phone and a tablet: the pages lay out for the shape they get; an iPad may share its screen -->
+	<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+	<key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+	<key>UIRequiresFullScreen</key><false/>
+	<!-- an iPad: iPadOS's windows (scenes, src/phone/ios/uiscene_ios.m): the app's own, and a film in a window of its own
+	     (film_ios.m); another screen's own. The keys are the iPad's alone (~ipad): a phone keeps the app's one window
+	     exactly as before, and iOS 12 ignores them -->
+	<key>UIApplicationSceneManifest~ipad</key><dict>
+		<key>UIApplicationSupportsMultipleScenes</key><true/>
+		<key>UISceneConfigurations</key><dict>
+			<key>UIWindowSceneSessionRoleApplication</key><array>
+				<dict><key>UISceneConfigurationName</key><string>Main</string><key>UISceneDelegateClassName</key><string>SBSceneDelegate</string></dict>
+				<dict><key>UISceneConfigurationName</key><string>Film</string><key>UISceneDelegateClassName</key><string>SBSceneDelegate</string></dict>
+			</array>
+			<key>UIWindowSceneSessionRoleExternalDisplayNonInteractive</key><array><dict><key>UISceneConfigurationName</key><string>External</string><key>UISceneDelegateClassName</key><string>SBSceneDelegate</string></dict></array>
+			<key>UIWindowSceneSessionRoleExternalDisplay</key><array><dict><key>UISceneConfigurationName</key><string>External</string><key>UISceneDelegateClassName</key><string>SBSceneDelegate</string></dict></array>
+		</dict>
+	</dict>
+	<key>NSUserActivityTypes~ipad</key><array><string>app.stremioorigin.film</string></array>
+	<!-- the launch picture: the app's mark on the dark page (iOS 14 on); older systems take the plain pictures below -->
+	<key>UILaunchScreen</key><dict><key>UIImageName</key><string>LaunchMark</string><key>UIImageRespectsSafeAreaInsets</key><false/></dict>
+	<key>UILaunchImages</key><array>@LAUNCHIMAGES@</array>
+	<key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon20x20</string><string>AppIcon29x29</string><string>AppIcon40x40</string><string>AppIcon60x60</string></array><key>CFBundleIconName</key><string>AppIcon</string></dict></dict>
+	<key>CFBundleIcons~ipad</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon20x20</string><string>AppIcon29x29</string><string>AppIcon40x40</string><string>AppIcon60x60</string><string>AppIcon76x76</string><string>AppIcon83.5x83.5</string></array><key>CFBundleIconName</key><string>AppIcon</string></dict></dict>
+	<key>UIUserInterfaceStyle</key><string>Dark</string>
+	<key>UIStatusBarStyle</key><string>UIStatusBarStyleLightContent</string>
+	<key>UIViewControllerBasedStatusBarAppearance</key><true/>
+	<!-- 120 pictures a second where the screen has them -->
+	<key>CADisableMinimumFrameDurationOnPhone</key><true/>
+	<key>UIApplicationSupportsIndirectInputEvents</key><true/>
+	<!-- streams and addons come over plain http too, and so do the TVs and the app's own local server -->
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/><key>NSAllowsLocalNetworking</key><true/></dict>
+	<key>NSLocalNetworkUsageDescription</key><string>Stremio Origin looks for your TVs on this Wi-Fi so you can play on them.</string>
+	<!-- downloads, the link to a TV and a stream served to another player go on when the app leaves the screen -->
+	<key>UIBackgroundModes</key><array><string>audio</string></array>
+	<!-- downloads are files the Files app shows, under On My iPhone -->
+	<key>UIFileSharingEnabled</key><true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key><true/>
+	<!-- the other video players and the installers the app may hand a link to -->
+	<key>LSApplicationQueriesSchemes</key><array><string>vlc-x-callback</string><string>infuse</string><string>outplayer</string><string>nplayer-http</string><string>open-vidhub</string><string>senplayer</string><string>apple-magnifier</string><string>sidestore</string><string>altstore</string></array>
+	<key>ITSAppUsesNonExemptEncryption</key><false/>
+</dict>
+</plist>
