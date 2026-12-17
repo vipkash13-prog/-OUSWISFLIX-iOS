@@ -50,7 +50,8 @@ if [ -z "$(find "$IOSB/vlckit" -type d -name 'MobileVLCKit.xcframework' 2>/dev/n
   echo "vlckit: $(shasum -a 256 "$PRIV/src/vlckit.tar.xz" | cut -c1-64)"
   tar -xJf "$PRIV/src/vlckit.tar.xz" -C "$IOSB/vlckit"; rm -f "$PRIV/src/vlckit.tar.xz"
 fi
-VLCKIT="$(find "$IOSB/vlckit" -type d -path '*MobileVLCKit.xcframework/ios-arm64*' ! -name '*simulator*' | head -1)"
+XCF="$(find "$IOSB/vlckit" -type d -name 'MobileVLCKit.xcframework' | head -1)"
+VLCKIT="$(ls -d "$XCF"/ios-arm64* 2>/dev/null | grep -v simulator | head -1)"   # (the device slice: ios-arm64_armv7_armv7s)
 [ -n "$VLCKIT" ] && [ -d "$VLCKIT/MobileVLCKit.framework" ] || { echo "error: no device slice of MobileVLCKit.xcframework" >&2; find "$IOSB/vlckit" -maxdepth 3; exit 1; }
 export VLCKIT; echo "video engine: $VLCKIT"
 
