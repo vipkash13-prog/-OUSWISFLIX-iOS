@@ -14,6 +14,7 @@
 #include <math.h>
 #include "phone/phone.h"
 #include "core/json.h"
+#include "core/tmdb.h"
 #include "core/p2p.h"
 #include "core/keys.h"
 #include "core/i18n.h"
@@ -690,10 +691,10 @@ static void a_info(int a, int b) { (void)a; (void)b; infoOpen = !infoOpen; keep(
 static void a_restart(int a, int b) { (void)a; (void)b; infoOpen = 0; seek_here(0); keep(); }
 static void info_card(void) { tween_to(&infoCardA, infoOpen && ui_on() && !panel ? 1 : 0, 0.25f, EASE_CSS_EASE); tween_tick(&infoCardA, phDt); float k = infoCardA.v; if (k < 0.01f) return;
   extern const char *player_title_type(void); extern const char *player_title_id(void); extern void player_facts(char *out, size_t cap);
-  const cJSON *hm = sb_meta_cached(player_title_type(), player_title_id()); const char *d = js_str(hm, "description", ""); char f[300]; player_facts(f, sizeof f);
+  const cJSON *hm = sb_meta_cached(player_title_type(), player_title_id()); const char *d = js_str(hm, "description", ""); { const TmdbLoc *L = tmdb_loc(player_title_type(), player_title_id(), 1); if (L && L->overview && *L->overview) d = L->overview; } { int ar = 0; for (const unsigned char *u = (const unsigned char *)d; *u; u++) if (*u == 0xd8 || *u == 0xd9) { ar = 1; break; } if (!ar) d = ""; } /* OUSWISFLIX: the story in Arabic (TMDB's), else none */ char f[300]; player_facts(f, sizeof f);
   float w = fminf(SB_W * 0.62f, 1300), y = TOPY + TOPR + 24, h = barY() - 70 - y, x = SB_W - 44 - PM() - w; if (h < 220) h = 220; gfx_opacity_push(k); pglass(x, y, w, h, 34, BLACK_A(150), BLACK_A(200), 0, 0); gfx_ring(x, y, w, h, 34, 1.5f, WHITE_A(40));
   float tx = x + w - 34; text_draw(player_name(), tx, y + 26, 40, 800, WHITE_A(250), -0.3f, w - 360, ALIGN_RIGHT); if (f[0]) text_draw(f, tx, y + 80, 26, 600, WHITE_A(190), 0, w - 360, ALIGN_RIGHT);
-  if (*d) text_draw_wrapped(d, tx - (w - 360), y + 122, w - 360, 4, 26, 500, WHITE_A(225), 0, ALIGN_RIGHT, 36); /* (x: the box's left edge) */
+  if (*d) text_draw_wrapped(d, tx, y + 122, w - 360, 4, 26, 500, WHITE_A(225), 0, ALIGN_RIGHT, 36); /* (x: its right edge) */
   float bx = x + 30, bw = 280, bh = 70, by = y + h / 2 - bh / 2; pglass(bx, by, bw, bh, bh / 2, WHITE_A(36), WHITE_A(60), 0, ppress(bx, by, bw, bh)); gfx_ring(bx, by, bw, bh, bh / 2, 1.5f, WHITE_A(50));
   icon_draw("p_play", bx + 26, by + bh / 2 - 18, 36, WHITE_A(240)); text_draw(T("From the start"), bx + 74, by + bh / 2 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(245), 0, bw - 90, ALIGN_LEFT); phit(bx, by, bw, bh, a_restart, 0, 0);
   gfx_opacity_pop(); }
