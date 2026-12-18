@@ -27,10 +27,12 @@ shoot home 170 "95:mwheel 360 900 0 -6,128:mwheel 360 900 0 14,150:mclick 360 60
 # the bar's other places and Settings, by the keyboard's shortcuts (as an iPad with a keyboard: ⌘2, ⌘3, ⌘F, ⌘,)
 shoot tabs 150 "80:key cmd+2,125:key cmd+3,170:key cmd+f,215:key cmd+w,225:key cmd+comma" "120:$OUT/5-library.png,165:$OUT/6-downloads.png,210:$OUT/7-search.png,260:$OUT/8-settings.png"
 # OUSWISFLIX: Search's kinds and a kind's page (a tap on the first tile), then the player over a film (the preview's own stand-in for a stream): its controls, Info, the subtitles' menu
-shoot genre 130 "80:key cmd+f,120:mclick 534 389" "112:$OUT/9-search-kinds.png,190:$OUT/10-kind-page.png"
+shoot genre 150 "80:key cmd+f,165:mclick 534 389" "160:$OUT/9-search-kinds.png,235:$OUT/10-kind-page.png"
 shootp() { local name="$1" secs="$2" script="$3" shots="$4"
   ( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=852x393 SB_DENSITY=2 SB_INSETS=0,21 SB_SAFE_SIDES=59,59 SB_ALARM="$secs" SB_PLAY="http://127.0.0.1:9/film.mp4" SB_PLAY_AT=70 SB_PLAY_TITLE="Film" SB_VID_DUR=3600 SB_VID_SUBS=1 \
       SB_SCRIPT="$script" SB_SHOTS="$shots" ./build/phone-mac/stremioorigin-phone > "$OUT/$name.log" 2>&1 ) || true
   echo "== $name: $(ls "$OUT" | grep -c png) pictures so far"; }
-shootp player 120 "130:mclick 780 200,170:mclick 780 200,200:mclick 1440 647,245:mclick 780 200,250:mclick 780 200,262:mclick 1170 647" "150:$OUT/11-player.png,225:$OUT/12-player-info.png,300:$OUT/13-player-menu.png"
+# (the controls go after 3 s: about 9 frames here; the layout sideways is 900 high. A keyboard's I opens Info, S the subtitles' menu)
+shootp player 120 "140:mmove 975 300,175:key i" "147:$OUT/11-player.png,182:$OUT/12-player-info.png"
+shootp playermenu 120 "140:key s" "150:$OUT/13-player-menu.png"
 ls -l "$OUT"

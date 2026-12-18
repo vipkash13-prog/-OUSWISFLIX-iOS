@@ -538,7 +538,8 @@ static void qg_act(int i, int b) { (void)b; if (i < 0 || i >= NQG) return; pplat
   for (int k = 0; k < Q.nd; k++) itemlist_clear(&Q.res[k]); Q.gen++; Q.nsug = 0; snprintf(Q.q, sizeof Q.q, "%s", QG[i].ar); qE.len = (int)strlen(Q.q); qE.cur = qE.anc = qE.len; Q.asked = Q.sugAsked = 1; Q.editing = 0; phone_keyboard(0);
   int n = sb_disc_defs_f(Q.defs, MAXQ / 2, "movie", QG[i].g); n += sb_disc_defs_f(Q.defs + n, MAXQ - n, "series", QG[i].g); Q.nd = n; Q.got = 0; qKind = 0;
   fprintf(stderr, "[search] kind %s: %d catalogs\n", QG[i].g, n); for (int k = 0; k < n; k++) sb_catalog(&Q.defs[k], q_got, (void *)(uintptr_t)(((Q.gen & 0xffffff) << 8) | k)); }
-void ph_qg_pics(void) { if (qgAsked) return; qgAsked = 1; for (int i = 0; i < NQG && i < 16; i++) { CatalogDef d; if (sb_disc_defs_f(&d, 1, i % 2 ? "series" : "movie", QG[i].g) > 0 || sb_disc_defs_f(&d, 1, "movie", QG[i].g) > 0) sb_catalog(&d, qg_pic_got, (void *)(uintptr_t)i); } }
+void ph_qg_pics(void) { static double lastTry; if (qgAsked == (1 << (NQG < 16 ? NQG : 16)) - 1 || app_now() - lastTry < 2) return; lastTry = app_now(); /* each tile once its kind has a catalog (the addons may still be coming: tried again every 2 s) */
+  for (int i = 0; i < NQG && i < 16; i++) { if (qgAsked & (1 << i)) continue; CatalogDef d; if (sb_disc_defs_f(&d, 1, i % 2 ? "series" : "movie", QG[i].g) > 0 || sb_disc_defs_f(&d, 1, "movie", QG[i].g) > 0) { qgAsked |= 1 << i; sb_catalog(&d, qg_pic_got, (void *)(uintptr_t)i); } } }
 int ph_qg_count(void) { return NQG; }
 const char *ph_qg_name(int i) { return i >= 0 && i < NQG ? QG[i].ar : ""; }
 const char *ph_qg_pic(int i) { ph_qg_pics(); return i >= 0 && i < 16 ? qgPic[i] : ""; }

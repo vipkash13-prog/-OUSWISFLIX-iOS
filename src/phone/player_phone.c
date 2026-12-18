@@ -1078,6 +1078,8 @@ int phone_player_hwkey(int sym, int shift) {
   if (sym == SDLK_UP || sym == SDLK_DOWN) { float v = clampf(pplat_volume(-1) + (sym == SDLK_UP ? 0.0625f : -0.0625f), 0, 1); if (vBoost > 1.001f) { vBoost = 1; video_set_volume(100, 0); sentVol = 100; } /* (a sixteenth, as the side buttons) */
     if (kbMuted) { kbMuted = 0; video_set_volume(100, 0); sentVol = 100; } pplat_volume(v); lvlKind = 3; lvl = v; tween_to(&lvlA, 1, 0.15f, EASE_CSS_EASE); kbLvlAt = app_now(); return 1; }
   if (sym == SDLK_f) { ui_show(!ui_on()); return 1; }
+  if (sym == SDLK_i) { if (!ui_on()) ui_show(1); a_info(0, 0); return 1; } /* OUSWISFLIX: a keyboard's I: Info; S: Subtitles and sound */
+  if (sym == SDLK_s) { if (!ui_on()) ui_show(1); a_panel(4, 0); return 1; }
   if (sym == SDLK_m) { kbMuted = !kbMuted; int v = kbMuted ? 0 : (int)(100 * vBoost + 0.5f); video_set_volume(v, 120); sentVol = v; toast(kbMuted ? T("Sound off") : T("Sound on"), 1200, NULL); return 1; }
   if (sym == SDLK_c) { extern void player_subs_toggle(void); player_subs_toggle(); return 1; }
   return 0; } /* the bar and pills are up: the subtitles step above them */
