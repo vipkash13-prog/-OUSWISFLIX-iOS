@@ -192,7 +192,8 @@ static void face_act(int a, int b) { (void)a; (void)b; pplat_haptic_k(HK_TICK, 0
 static int nf_on(void) { return !ph_tablet() && SB_W < SB_H; }
 #define NF_HDR 100.0f   /* the mark, the name and the buttons */
 #define NF_CHIPS 84.0f  /* the chips under them */
-static float nf_top(void) { return INS_T + NF_HDR + NF_CHIPS; }
+float ph_status_top(void);
+static float nf_top(void) { return ph_status_top() + NF_HDR + NF_CHIPS; }
 static void nf_tv(int a, int b2) { (void)a; (void)b2; cast_open(); }
 static void nf_dl(int a, int b2) { (void)a; (void)b2; extern void ph_tab_go(int i); ph_tab_go(2); }
 static void nf_act(int a, int b2) { (void)b2; if (!F.n) return; const Item *it = &F.it[0]; Item c = *it;
@@ -216,13 +217,12 @@ static float nf_banner(float y) {
   GLuint tx = pic && *pic ? img_get_shaped(pic, (int)cw, (int)ch, r, 1) : 0;
   if (!tx || !ph_picture(tx, cx, y, cw, ch, r, WHITE_A(255))) ph_box(cx, y, cw, ch, r);
   /* its foot darkened for its words, in steps (no edge where a straight fade ends) */
-  { float g0 = y + ch * 0.42f, gh = ch * 0.58f; gfx_clip_push(cx, y, cw, ch); for (int q = 0; q < 8; q++) { float u0 = q / 8.0f, u1 = (q + 1) / 8.0f, e0 = u0 * u0 * (3 - 2 * u0), e1 = u1 * u1 * (3 - 2 * u1);
-      gfx_rrect_v(cx, g0 + gh * u0, cw, gh * (u1 - u0) + 1, q == 7 ? r : 0, BLACK_A((int)(225 * e0)), BLACK_A((int)(225 * e1))); } gfx_clip_pop(); }
+  gfx_rrect_v(cx, y, cw, ch, r, BLACK_A(0), BLACK_A(120)); gfx_rrect_v(cx, y + ch * 0.45f, cw, ch * 0.55f, r, BLACK_A(0), BLACK_A(170)); /* (whole shapes, each its own rounding: no steps, no seams) */
   gfx_ring(cx, y, cw, ch, r, 1.5f, WHITE_A(34));
   float by = y + ch - 32 - 76, gy = by - 26 - 32, lh = 150, lw = cw * 0.72f, ly = gy - 16 - lh;
   char lb[600]; const char *logo = sb_logo_of(&full, lb, sizeof lb); float asp = 0; GLuint lt = logo && *logo ? img_get(logo, (int)lw, (int)lh, &asp) : 0;
   if (lt && asp > 0) { float w = lw, h = w / asp; if (h > lh) { h = lh; w = h * asp; } gfx_image(lt, SB_W / 2 - w / 2, ly + lh - h, w, h, 0, WHITE_A(255), 0, 0, 1, 1); }
-  else if (!(logo && *logo) || img_failed(logo)) text_draw_wrapped(hi->name, SB_W / 2, ly + lh - 112, cw - 60, 2, F_H1 + 4, 800, WHITE_A(250), -0.6f, ALIGN_CENTER, 56);
+  else if (!(logo && *logo) || img_failed(logo)) { int fp = (int)ph_fit_px(hi->name, F_H1 + 4, 800, -0.6f, cw - 60); text_draw(hi->name, SB_W / 2, ly + lh - text_line_height(fp), fp, 800, WHITE_A(250), -0.6f, cw - 60, ALIGN_CENTER); } /* (one line, made smaller to fit) */
   { char g[220] = ""; const cJSON *gg; int k = 0; cJSON_ArrayForEach(gg, js_arr(hm, "genres")) if (cJSON_IsString(gg) && k < 3) { size_t l = strlen(g); snprintf(g + l, sizeof g - l, "%s%s", k ? "  \xe2\x80\xa2  " : "", T(gg->valuestring)); k++; }
     if (!g[0]) snprintf(g, sizeof g, "%s", !strcmp(hi->type, "series") ? T("Series") : T("Film"));
     text_draw(g, SB_W / 2, gy, F_SMALL, 600, WHITE_A(225), 0.1f, cw - 60, ALIGN_CENTER); }
@@ -241,10 +241,10 @@ static float nf_chip(float x, float y, const char *label, int on, int caret, Hit
 /* the top: drawn last, over the page; its shade comes in as the page moves under it */
 static void nf_header(Board *b) {
   float k = clampf(b->v.pos / 140.0f, 0, 1), top = nf_top(); k = k * k * (3 - 2 * k);
-  if (k > 0.001f) { gfx_rect(0, 0, SB_W, top, col_alpha(PAGE | 0xff000000u, 0.94f * k)); gfx_rrect_v(0, top, SB_W, 30, 0, col_alpha(PAGE | 0xff000000u, 0.6f * k), col_alpha(PAGE | 0xff000000u, 0)); }
+  if (k > 0.001f) { gfx_rect(0, 0, SB_W, top, col_alpha(PAGE | 0xff000000u, 0.98f * k)); gfx_rrect_v(0, top, SB_W, 30, 0, col_alpha(PAGE | 0xff000000u, 0.6f * k), col_alpha(PAGE | 0xff000000u, 0)); }
   else gfx_rrect_v(0, 0, SB_W, INS_T + 40, 0, BLACK_A(90), BLACK_A(0)); /* (a faint shade behind the clock) */
   hit_shield(0, 0, SB_W, top);
-  float cy = INS_T + NF_HDR / 2, ms = 50; ox_mark(PAD, cy - ms / 2, ms, 12);
+  float cy = ph_status_top() + NF_HDR / 2, ms = 50; ox_mark(PAD, cy - ms / 2, ms, 12);
   text_draw(T("Home"), PAD + ms + 18, cy - text_line_height(F_H2 + 4) / 2.0f, F_H2 + 4, 800, WHITE_A(250), -0.3f, SB_W - 2 * PAD - ms - 18 - 180, ALIGN_LEFT);
   /* the buttons: the TV (dim with none around, lit when connected) and Downloads */
   { float bs = 64, x2 = SB_W - PAD - bs, x1 = x2 - bs - 16; int cs = cast_icon_state();
@@ -253,7 +253,7 @@ static void nf_header(Board *b) {
     icon_draw(cs == 3 ? "ph_cast_on" : "ph_cast", x1 + 14, cy - 18, 36, cs == 0 ? WHITE_A(150) : WHITE_A(245)); hit_act(x1, cy - bs / 2, bs, bs, nf_tv, 0, 0);
     icon_draw("ph_down", x2 + 14, cy - 18, 36, WHITE_A(245)); if (ph_dl_active()) gfx_circle(x2 + bs - 12, cy - 18, 8, ACC2 | 0xff000000u); hit_act(x2, cy - bs / 2, bs, bs, nf_dl, 0, 0); }
   /* the chips */
-  { float y = INS_T + NF_HDR + 6, x = PAD; x += nf_chip(x, y, T("Series"), b->filter == 1, 0, filter_act, 1) + 14; x += nf_chip(x, y, T("Movies"), b->filter == 2, 0, filter_act, 2) + 14;
+  { float y = ph_status_top() + NF_HDR + 6, x = PAD; x += nf_chip(x, y, T("Series"), b->filter == 1, 0, filter_act, 1) + 14; x += nf_chip(x, y, T("Movies"), b->filter == 2, 0, filter_act, 2) + 14;
     if (b->n) nf_chip(x, y, T("Categories"), 0, 1, cats_act, 0); } }
 
 static void draw(void) {

@@ -24,4 +24,6 @@ shoot() { # name seconds script shots
 #  the pictures come from the network by the clock, so they are in long before frame 90)
 # Home: its top, scrolled to its rows, back up; a tap on its big card: the title's page, then scrolled
 shoot home 170 "95:mwheel 360 900 0 -6,128:mwheel 360 900 0 14,150:mclick 360 600,190:mwheel 360 900 0 -6" "90:$OUT/1-home.png,125:$OUT/2-home-rows.png,185:$OUT/3-title.png,220:$OUT/4-title-down.png"
+# the bar's other places (taps where they are drawn: right to left, Home at the right)
+shoot tabs 120 "80:mclick 415 1365,125:mclick 302 1365,170:mclick 190 1365" "120:$OUT/5-library.png,165:$OUT/6-downloads.png,210:$OUT/7-search.png"
 ls -l "$OUT"

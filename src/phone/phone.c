@@ -17,6 +17,7 @@
 
 float sb_layout_w = 720, sb_layout_h = 1600, INS_T, INS_B, KB_H, phDt = 1 / 60.0f;
 static float pxPerUnit = 1; static double insAt; static float insT0; /* insT0: the status bar alone (INS_T adds the tablet's top bar) */
+float ph_status_top(void) { return insT0; } /* OUSWISFLIX: the status bar alone (Home's own top sits right under it) */
 static float top_room(void);
 #include "core/video.h"
 #include "core/p2p.h"

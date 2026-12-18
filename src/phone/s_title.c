@@ -381,8 +381,31 @@ static void draw(void) { ph_fly_ready(&D.it);
     const char *ic[8] = { "play", "ph_down", lib_has(D.it.id) ? "ph_lib" : "ph_plus" /* (in the Library: its own sign, the bar's; the tick is Watched's alone) */, "trailer", lib_is_marked_watched(&D.it) ? "check" : "eye", taste_mark_icon(mk), "collection", "similar" };
     char rl[120]; snprintf(rl, sizeof rl, "%s%s%s", T("Resume"), resLeft[0] ? "  \xc2\xb7  " : "", resLeft); const char *lb[8] = { resume ? rl : T("Play"), T("Download"), T("My List"), T("Trailer"), T("Watched"), taste_mark_name(mk), T("Collection"), T("Similar") };
     HitFn fn[8] = { resume ? resume_act : title_play, dl_act, list_act, trailer_act, seen_act, mark_act, coll_open, similar_act };
-    ph_drag(0, y - 6, SB_W, h + 12, &pv, 0); scroll_tick(&pv);
     static Tween onT[8]; static unsigned onG; if (onG != D.gen) { onG = D.gen; for (int q = 0; q < 8; q++) tween_set(&onT[q], (q == 2 && lib_has(D.it.id)) || (q == 4 && lib_is_marked_watched(&D.it)) || (q == 5 && mk != TASTE_NONE)); } /* (opened: as they are, no animation) */
+    int nfl = !ph_tablet() && SB_W <= SB_H; /* OUSWISFLIX: a phone upright, as Netflix's title page: Play and Download across the page, one over the other, then the others as signs with their names under them */
+    if (nfl) { float fw = SB_W - 2 * PAD, bh = 78; int vis[8], nv = 0;
+      for (int i = 2; i < 8; i++) { if (i == 3 && !hasTr) continue; if (i == 5 && (!SB_TASTE_MARKS || strncmp(D.it.id, "tt", 2))) continue; if (i == 6 && !CL.key[0]) continue; vis[nv++] = i; }
+      for (int i = 0; i < 2; i++) { float bx = PAD, by = y, pk = press_k(bx, by, fw, bh), hk = i == 0 ? mainHold : dlHold, ks = 1 - 0.03f * pk + 0.04f * hk * hk * (3 - 2 * hk); gfx_scale_push(ks, ks, bx + fw / 2, by + bh / 2);
+        if (i == 0) gfx_rrect(bx, by, fw, bh, 12, WHITE_A(245)); else { gfx_rrect(bx, by, fw, bh, 12, WHITE_A(pk > 0 ? (int)(44 + 20 * pk) : 44)); }
+        uint32_t c = i == 0 ? RGB(14, 12, 20) : WHITE_A(240); const char *lab = lb[i]; char dlb[160]; int k = i == 1 && is_series() ? place_k() : -1;
+        if (k >= 0) { snprintf(dlb, sizeof dlb, "%s  S%d E%d", T("Download"), D.eps[k].sn, D.eps[k].ep); lab = dlb; } /* (a series: the episode it would take, as Netflix's "Download S5: E1") */
+        float tw = text_width(lab, F_BODY - 1, 800, 0), gx = bx + fw / 2 - (40 + 14 + tw) / 2; icon_draw(ic[i], gx, by + bh / 2 - 20, 40, c);
+        text_draw(lab, gx + 54, by + bh / 2 - text_line_height(F_BODY - 1) / 2.0f, F_BODY - 1, 800, c, 0, fw - 80, ALIGN_LEFT);
+        if (i == 0 && resume) { float pw2 = fw * 0.5f, px2 = bx + fw / 2 - pw2 / 2; gfx_rrect(px2, by + bh - 12, pw2, 4, 2, BLACK_A(40)); gfx_rrect(px2, by + bh - 12, pw2 * ci.pct, 4, 2, ACC); }
+        if (i == 0 && !D.gotMeta && D.openStreams) spinner(bx + fw - 30, by + bh / 2, 12);
+        { static double hs[2]; float pr; if ((i == 1 || best_on()) && held_long(bx, by, fw, bh, &hs[i], &pr)) { if (i == 0) open_streams_for_play(); else dl_streams(); } else pr = 0; if (i == 0) mainHold = hold_ended() ? 0 : pr; else dlHold = hold_ended() ? 0 : pr;
+          if (pr > 0) { float e = pr * pr * (3 - 2 * pr), o = 3 + 3 * e; gfx_ring(bx - o, by - o, fw + 2 * o, bh + 2 * o, 12 + o, 2.5f + 1.5f * e, col_alpha(ACC | 0xff000000u, 0.35f + 0.65f * e)); } }
+        gfx_scale_pop(); hit_act(bx, by, fw, bh, fn[i], 0, 0); y += bh + 14; }
+      y += 10; { float cw = nv ? fw / nv : fw, rh = 104; for (int q = 0; q < nv; q++) { int i = vis[q]; float cx = PAD + q * cw, pk = press_k(cx, y, cw, rh), ks = 1 - 0.08f * pk; int on = (i == 2 && lib_has(D.it.id)) || (i == 4 && lib_is_marked_watched(&D.it)) || (i == 5 && mk != TASTE_NONE);
+          tween_to(&onT[i], on, 0.38f, EASE_OUT); tween_tick(&onT[i], phDt); float ok = onT[i].v; uint32_t c = col_mix(WHITE_A(235), ACC3 | 0xff000000u, ok);
+          gfx_scale_push(ks, ks, cx + cw / 2, y + rh / 2); float icx = cx + cw / 2 - 22, icy = y + 8;
+          if (i == 2 || i == 4) { const char *offI = i == 2 ? "ph_plus" : "eye", *onI = i == 2 ? "ph_lib" : "check"; if (ok < 0.99f) icon_draw_rot(offI, icx, icy, 44, col_alpha(c, 1 - ok), 90 * ok); if (ok > 0.01f) icon_draw_rot(onI, icx, icy, 44, col_alpha(c, ok), -90 * (1 - ok)); }
+          else icon_draw(ic[i], icx, icy, 44, c);
+          int lp = (int)ph_fit_px(lb[i], F_TINY, 600, 0, cw - 6); text_draw(lb[i], cx + cw / 2, y + 62, lp, 600, WHITE_A(200), 0, cw - 6, ALIGN_CENTER);
+          gfx_scale_pop(); hit_act(cx, y, cw, rh, fn[i], 0, 0); } y += rh + 18; }
+      pv.max = 0; pv.pos = 0; }
+    else {
+    ph_drag(0, y - 6, SB_W, h + 12, &pv, 0); scroll_tick(&pv);
     for (int i = 0; i < 8; i++) { if (i == 3 && !hasTr) continue; if (i == 5 && (!SB_TASTE_MARKS || strncmp(D.it.id, "tt", 2))) continue; if (i == 6 && !CL.key[0]) continue; /* (the collection: once it is known) */ int main = i == 0, on = (i == 2 && lib_has(D.it.id)) || (i == 4 && lib_is_marked_watched(&D.it)) || (i == 5 && mk != TASTE_NONE);
       tween_to(&onT[i], on, 0.38f, EASE_OUT); tween_tick(&onT[i], phDt); float ok = onT[i].v; /* toggled: the colour fills in, the icon turns into the other one with a little pop */
       int bare = !main && SB_W <= SB_H && SB_W < 1000; /* a phone upright: the obvious ones by their icon alone (with room, sideways or on a tablet, their names too) */
@@ -402,7 +425,7 @@ static void draw(void) { ph_fly_ready(&D.it);
       if (i == 1) { static double hs; float pr; if (held_long(x, y, w, h, &hs, &pr)) dl_streams(); dlHold = hold_ended() ? 0 : pr; /* held: the streams, to choose the one to download (it swells as Play does) */
         if (pr > 0) { float e = pr * pr * (3 - 2 * pr), o = 4 + 3 * e; gfx_ring(x - o, y - o, w + 2 * o, h + 2 * o, h / 2 + o, 2.5f + 1.5f * e, col_alpha(ACC | 0xff000000u, 0.35f + 0.65f * e)); } }
       gfx_scale_pop(); hit_act(x, y, w, h, fn[i], 0, 0); x += w + gap; }
-    pv.max = (x - x0) - gap - (SB_W - 2 * PAD); if (pv.max < 0) pv.max = 0; y += h + 28;
+    pv.max = (x - x0) - gap - (SB_W - 2 * PAD); if (pv.max < 0) pv.max = 0; y += h + 28; } /* (OUSWISFLIX: the pills' row, elsewhere) */
     if (best_on()) { const char *hl = T("Plays the best stream. Hold Play to choose one"); float hw = SB_W - 2 * PAD - 36; int nl = text_wrap_count(hl, hw, 2, F_TINY, 600, 0); if (nl < 1) nl = 1; float lh = text_line_height(F_TINY); /* (two lines where a language needs them: never cut) */
       icon_draw("lib_sort", PAD, y - 14, 26, TXT3); text_draw_wrapped(hl, PAD + 36, y - 14 + 13 - lh / 2.0f, hw, 2, F_TINY, 600, TXT3, 0, ALIGN_START, lh); y += 30 + (nl - 1) * lh; } }
   { static Tween da; static unsigned g; if (g != D.gen) { g = D.gen; tween_set(&da, 0); } tween_to(&da, D.it.description[0] ? 1 : 0, 0.4f, EASE_CSS_EASE); tween_tick(&da, phDt);
