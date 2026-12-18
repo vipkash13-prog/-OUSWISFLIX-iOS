@@ -4328,6 +4328,13 @@ int player_choosing(void) { return P.open && !P.isTrailer && !P.st.url[0]; } /* 
 void player_facts(char *out, size_t cap) { if (P.isTrailer) snprintf(out, cap, "%s", P.trName); else if (P.season || P.episode) snprintf(out, cap, "S%d E%d%s%s", P.season, P.episode, P.epTitle[0] ? "  \xc2\xb7  " : "", P.epTitle); else snprintf(out, cap, "%s%s%s", P.year, P.year[0] && P.genre[0] ? "  \xc2\xb7  " : "", P.genre[0] ? T(P.genre) : ""); }
 int  player_live(void);
 const char *player_name(void) { return P.name; }
+/* OUSWISFLIX: what the phone player's Description tab shows: the summary (the episode's own when it has one), the poster,
+   the year and the genre (in the app's language) */
+void player_about(const char **desc, const char **poster, const char **year, const char **genre) {
+  *desc = ""; *poster = P.poster; *year = P.isTrailer ? "" : P.year; *genre = P.isTrailer || !P.genre[0] ? "" : T(P.genre);
+  if (P.isTrailer || !P.meta) return;
+  if ((P.season || P.episode) && P.videos) { const cJSON *v; cJSON_ArrayForEach(v, P.videos) if (!strcmp(js_str(v, "id", ""), P.vid)) { const char *o = js_str(v, "overview", js_str(v, "description", "")); if (o[0]) { *desc = o; return; } break; } }
+  *desc = js_str(P.meta, "description", ""); }
 const char *player_logo(void) { return P.logo; }
 void player_sub_line(char *out, size_t cap) { if (P.isTrailer) snprintf(out, cap, "%s", P.trName); else if (P.season || P.episode) snprintf(out, cap, "S%d E%d%s%s", P.season, P.episode, P.epTitle[0] ? "  \xc2\xb7  " : "", P.epTitle); else snprintf(out, cap, "%s", P.year); }
 int  player_has_eps(void) { return !P.isTrailer && P.videos != NULL; }
