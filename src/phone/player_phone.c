@@ -13,6 +13,7 @@
 #include <string.h>
 #include <math.h>
 #include "phone/phone.h"
+#include "core/json.h"
 #include "core/p2p.h"
 #include "core/keys.h"
 #include "core/i18n.h"
