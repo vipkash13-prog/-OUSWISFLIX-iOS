@@ -152,6 +152,10 @@ static void addons_send(cJSON *list, void (*cb)(int, void *), void *ud) {
   const char *ak = sb_auth_key(); if (!ak) { if (cb) cb(1, ud); return; } /* signed out: kept on this device only */
   cJSON *o = cJSON_CreateObject(); cJSON_AddStringToObject(o, "authKey", ak); cJSON_AddItemToObject(o, "addons", cJSON_Duplicate(sb_addons(), 1)); char *body = cJSON_PrintUnformatted(o); cJSON_Delete(o);
   ChBox *x = malloc(sizeof *x); x->cb = cb; x->ud = ud; net_post_json(STREMIO_API "/api/addonCollectionSet", body, on_set, x); free(body); }
+/* OUSWISFLIX: the name of the installed addon a catalog's address comes from ("" when none), for a row that failed */
+const char *sb_addon_name_of_url(const char *url, char *out, size_t cap) { out[0] = 0; cJSON *a = sb_addons(); const cJSON *ad; size_t best = 0; if (!a || !url) return out;
+  cJSON_ArrayForEach(ad, a) { char base[SB_ADDON_BASE]; addon_base(ad, base, sizeof base); size_t l = strlen(base); if (l > best && !strncmp(url, base, l)) { best = l; snprintf(out, cap, "%s", addon_name(ad)); } }
+  return out; }
 int sb_addon_protected(const cJSON *a) { return js_bool(js_obj(a, "flags"), "protected", 0) || !strcmp(js_str(js_obj(a, "manifest"), "id", ""), "com.linvo.cinemeta"); }
 void sb_addon_remove(int i, void (*cb)(int ok, void *ud), void *ud) {
   cJSON *cur = sb_addons(); if (!cur || i < 0 || i >= cJSON_GetArraySize(cur)) { if (cb) cb(0, ud); return; }

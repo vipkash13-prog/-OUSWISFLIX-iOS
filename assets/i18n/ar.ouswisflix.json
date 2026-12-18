@@ -101,5 +101,6 @@
  "This row didn't load": "تعذّر تحميل هذا الصف",
  "Didn't load (the server answered {n})": "تعذّر التحميل (ردّ الخادم {n})",
  "Didn't load (the answer was lost)": "تعذّر التحميل (ضاع الرد)",
- "Didn't load (no answer in time)": "تعذّر التحميل (ما وصل رد في الوقت)"
+ "Didn't load (no answer in time)": "تعذّر التحميل (ما وصل رد في الوقت)",
+ "Addon: {name}": "الإضافة: {name}"
 }
