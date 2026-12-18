@@ -187,7 +187,8 @@ static const char *ox_cat_words(const char *nm, char *out, size_t cap) {
   static const char *const W[][3] = { /* word(s), Arabic, n = a kind / noun, a = describing, t = a kind that is a type, - = dropped */
     { "tv shows", "مسلسلات", "t" }, { "tv series", "مسلسلات", "t" }, { "top rated", "الأعلى تقييماً", "a" }, { "most popular", "الأكثر شعبية", "a" }, { "new releases", "أحدث الإصدارات", "a" },
     { "recently added", "أُضيفت مؤخراً", "a" }, { "in theaters", "في السينما", "a" }, { "coming soon", "قريباً", "a" }, { "sci-fi", "خيال علمي", "n" }, { "science fiction", "خيال علمي", "n" },
-    { "k-drama", "دراما كورية", "n" }, { "k-dramas", "دراما كورية", "n" }, { "c-drama", "دراما صينية", "n" }, { "j-drama", "دراما يابانية", "n" }, { "this week", "هذا الأسبوع", "a" }, { "this year", "هذا العام", "a" },
+    { "k-drama", "دراما كورية", "n" }, { "k-dramas", "دراما كورية", "n" }, { "c-drama", "دراما صينية", "n" }, { "j-drama", "دراما يابانية", "n" }, { "this week", "هذا الأسبوع", "a" }, { "airing today", "تُعرض اليوم", "a" }, { "on the air", "تُعرض حالياً", "a" }, { "now playing", "في السينما الآن", "a" },
+    { "recent releases", "أحدث الإصدارات", "a" }, { "latest releases", "أحدث الإصدارات", "a" }, { "most watched", "الأكثر مشاهدة", "a" }, { "box office", "شباك التذاكر", "a" }, { "this year", "هذا العام", "a" },
     { "series", "مسلسلات", "t" }, { "shows", "مسلسلات", "t" }, { "show", "مسلسلات", "t" }, { "tv", "تلفزيون", "n" }, { "movies", "أفلام", "t" }, { "movie", "أفلام", "t" }, { "films", "أفلام", "t" }, { "film", "أفلام", "t" },
     { "kdrama", "دراما كورية", "n" }, { "kdramas", "دراما كورية", "n" }, { "cdrama", "دراما صينية", "n" }, { "jdrama", "دراما يابانية", "n" }, { "drama", "دراما", "n" }, { "dramas", "دراما", "n" },
     { "anime", "أنمي", "n" }, { "cartoons", "رسوم متحركة", "n" }, { "animation", "رسوم متحركة", "n" }, { "animated", "رسوم متحركة", "n" }, { "documentaries", "وثائقيات", "n" }, { "documentary", "وثائقيات", "n" },
@@ -200,17 +201,20 @@ static const char *ox_cat_words(const char *nm, char *out, size_t cap) {
     { "popular", "رائجة", "a" }, { "trending", "رائجة الآن", "a" }, { "top", "الأبرز", "a" }, { "best", "الأفضل", "a" }, { "new", "جديدة", "a" }, { "latest", "الأحدث", "a" }, { "recent", "حديثة", "a" },
     { "featured", "مختارة", "a" }, { "recommended", "مقترحة", "a" }, { "upcoming", "قادمة", "a" }, { "classic", "كلاسيكية", "a" }, { "classics", "كلاسيكية", "a" }, { "airing", "تُعرض الآن", "a" },
     { "today", "اليوم", "a" }, { "now", "الآن", "a" }, { "all", "كل", "a" }, { "rated", "تقييماً", "a" }, { "weekly", "هذا الأسبوع", "a" }, { "daily", "اليوم", "a" }, { "free", "مجانية", "a" },
-    { "list", "قائمة", "n" }, { "collection", "مجموعة", "n" }, { "collections", "مجموعات", "n" }, { "catalog", "", "-" }, { "of", "", "-" }, { "the", "", "-" }, { "and", "", "-" }, { "&", "", "-" }, { "-", "", "-" } };
+    { "releases", "إصدارات", "n" }, { "release", "إصدارات", "n" }, { "list", "قائمة", "n" }, { "collection", "مجموعة", "n" }, { "collections", "مجموعات", "n" }, { "catalog", "", "-" }, { "of", "", "-" }, { "the", "", "-" }, { "and", "", "-" }, { "&", "", "-" }, { "-", "", "-" } };
   enum { NW = sizeof W / sizeof W[0] };
   char types[96] = "", nouns[256] = "", adjs[256] = "", rest[160] = ""; int known = 0; oxCatType = 0; const char *p = nm;
-  while (*p) { while (*p == ' ' || *p == '|' || *p == ':' || *p == '/' || *p == '(' || *p == ')' || *p == ',') p++; if (!*p) break;
+  while (*p) { for (;;) { if (*p == ' ' || *p == '|' || *p == ':' || *p == '/' || *p == '(' || *p == ')' || *p == ',' || *p == '-' || *p == '[' || *p == ']') { p++; continue; }
+      if ((unsigned char)p[0] == 0xc2 && (unsigned char)p[1] == 0xb7) { p += 2; continue; } /* (·) */
+      if ((unsigned char)p[0] == 0xe2 && (unsigned char)p[1] == 0x80 && ((unsigned char)p[2] == 0xa2 || (unsigned char)p[2] == 0x93 || (unsigned char)p[2] == 0x94)) { p += 3; continue; } /* (• – —) */
+      break; } if (!*p) break;
     int hit = -1; size_t hl = 0;
-    for (int w = 0; w < NW; w++) { size_t l = strlen(W[w][0]); if (l > hl && !strncasecmp(p, W[w][0], l) && (!p[l] || strchr(" |:/(),", p[l]))) { hit = w; hl = l; } }
+    for (int w = 0; w < NW; w++) { size_t l = strlen(W[w][0]); if (l > hl && !strncasecmp(p, W[w][0], l) && (!p[l] || strchr(" |:/(),-[]", p[l]) || (unsigned char)p[l] >= 0xc2)) { hit = w; hl = l; } }
     if (hit >= 0) { known++; char k = W[hit][2][0]; if (k == 't') oxCatType = 1;
       if (k != '-') { char *d = k == 'a' ? adjs : k == 't' ? types : nouns; size_t dc = k == 'a' ? sizeof adjs : k == 't' ? sizeof types : sizeof nouns, dl = strlen(d);
         if (!strstr(d, W[hit][1])) snprintf(d + dl, dc - dl, "%s%s", dl ? " " : "", W[hit][1]); }
       p += hl; continue; }
-    size_t l = strcspn(p, " |:/(),"); size_t rl = strlen(rest); snprintf(rest + rl, sizeof rest - rl, "%s%.*s", rl ? " " : "", (int)l, p); p += l; }
+    size_t l = 0; while (p[l] && !strchr(" |:/(),[]", p[l]) && (unsigned char)p[l] != 0xc2 && (unsigned char)p[l] != 0xe2) l++; if (!l) l = 1; size_t rl = strlen(rest); snprintf(rest + rl, sizeof rest - rl, "%s%.*s", rl ? " " : "", (int)l, p); p += l; }
   if (!known || (!types[0] && !nouns[0] && !adjs[0])) { oxCatType = 0; snprintf(out, cap, "%s", nm); return out; }
   snprintf(out, cap, "%s%s%s%s%s%s%s", types, types[0] && nouns[0] ? " " : "", nouns, (types[0] || nouns[0]) && adjs[0] ? " " : "", adjs, rest[0] ? " \xc2\xb7 " : "", rest); return out; }
 static const char *cat_label(const char *nm, char *out, size_t cap) {
@@ -423,7 +427,7 @@ static void on_catalog(int st, const unsigned char *b, size_t len, void *ud) {
     if (getenv("SB_SLOWLOG")) fprintf(stderr, "[cat] %d metas, %d kept: list %u ms, slim %u ms, page %u ms (%s)\n", cJSON_GetArraySize(metas), r->n, tq1 - tq0, tq2 - tq1, SDL_GetTicks() - tq2, same ? "same" : fresh ? "fresh copy shown" : "new");
     free(txt);
   } else if (!r->cachedJson) { if (!metas) { char h[96] = ""; const char *p = strstr(r->url, "://"); if (p) { p += 3; size_t k = strcspn(p, "/:?"); if (k > 90) k = 90; memcpy(h, p, k); h[k] = 0; } fprintf(stderr, "[catalog] %s answered %d with no list\n", h, st); } /* (the host only: an address carries an addon's private settings) */
-    ItemList *l = calloc(1, sizeof *l); l->items = calloc(1, sizeof(Item)); l->total = metas ? 0 : -1; r->cb(l, 0, r->ud); } /* no answer at all: -1 */
+    ItemList *l = calloc(1, sizeof *l); l->items = calloc(1, sizeof(Item)); l->total = metas ? 0 : -(1000 + (st > 0 && st < 1000 ? st : 0)); r->cb(l, 0, r->ud); } /* no answer at all: below 0 (OUSWISFLIX: -1000 less the server's status, 0 for none, for the row's Retry line) */
   net_json_free(j); free(r->cachedJson); free(r);
 }
 /* the same work as on_catalog's, off the drawing thread: the items and the slim copy compared with the one kept */
@@ -447,7 +451,7 @@ static void cat_work(CatJob *k) {
 static void on_cat_job(int st, const unsigned char *b, size_t n, void *ud) { (void)st; (void)b; (void)n; CatJob *k = ud; CatReq *r = k->r;
   if (k->l) { if (!k->same && !k->fresh) r->cb(k->l, 0, r->ud); else itemlist_free(k->l); }
   else if (k->gone) cat_drop(r, r->cb, r->ud);
-  else if (k->none && !r->cachedJson) { ItemList *l = calloc(1, sizeof *l); l->items = calloc(1, sizeof(Item)); l->total = -1; r->cb(l, 0, r->ud); } /* no answer at all: -1 */
+  else if (k->none && !r->cachedJson) { ItemList *l = calloc(1, sizeof *l); l->items = calloc(1, sizeof(Item)); l->total = -(1000 + (k->st > 0 && k->st < 1000 ? k->st : 0)); r->cb(l, 0, r->ud); } /* no answer at all: below 0 */
   free(r->cachedJson); free(r); free(k); }
 /* a big list's kept copy: read and turned into items off the drawing thread too, then asked for as before */
 static void on_cat_cached(int st, const unsigned char *b, size_t n, void *ud) { (void)st; (void)b; (void)n; CatJob *k = ud; CatReq *r = k->r;
@@ -469,7 +473,7 @@ void sb_catalog_url(const char *url, const char *type, int n, void (*cb)(ItemLis
   if (r->cachedJson) { char hk[620], cp[1200]; snprintf(hk, sizeof hk, "cah:%s", url); size_t hl; unsigned char *h = cache_read(hk, 0, &hl); long age = h ? atol((const char *)h) : 0; free(h);
     if (age > 0 && cache_file(r->key, age, cp, sizeof cp)) { free(r->cachedJson); free(r); return; } }
   if (traktrows_is(url)) { traktrows_fetch(url, on_catalog, r); return; } /* (Trakt's rows: asked of Trakt with the account's token, answered as an addon would) */
-  net_get_timeout(url, 45000, on_catalog, r); /* (an addon that makes its lists on demand, AIOMetadata from TMDB, took more than the 20 s of other calls: the row stayed hidden) */
+  net_get_timeout(url, 60000, on_catalog, r); /* (an addon that makes its lists on demand, AIOMetadata from TMDB, took more than the 20 s of other calls: the row stayed hidden) */
 }
 /* a big list asked again past the addon's cacheMaxAge (its kept copy is not handed back again: only a change, or gone) */
 void sb_catalog_recheck(const char *url, const char *type, int n, void (*cb)(ItemList *, int, void *), void *ud) { if (big_asked(url, 1)) return; /* (asked already this launch) */
