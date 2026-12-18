@@ -30,7 +30,6 @@
 #include "core/live.h"
 #include "core/taste.h"
 #include "ui/spoil.h"
-#include "core/credits.h"
 extern int player_waiting_picture(void);
 #include <stdint.h>
 int player_live(void); int player_live_broadcast(void); int player_live_channel(void);
@@ -76,7 +75,6 @@ static void pan_geo(float *x, float *y, float *w, float *h) { /* the panel's pla
   float pw = fminf(SB_W * 0.44f, 1000); *x = SB_W - pw - 28; *y = 28; *w = pw; *h = SB_H - 56; } /* an iPad sideways: a side panel, no wider than a sheet's card, the film left of it */
 static SbRect pillR[10], orgR; static int shownKind, srcF = -1, infoRow = -1; static Tween infoA; static double downAt; /* pillR: where each pill was drawn (a panel grows from it); srcF: the addon shown (-1 all); infoRow: the stream whose details are up */
 static struct { float x, y, w, h; int i; } holds[64]; static int nholds;
-static int tabsMode, drw, drwK = 1, drwJump, qF; static Tween drwA; static Scroll drwV; static float drwY0 = -1; static void drw_close(void); /* OUSWISFLIX: the tabs under the bar (tabsMode), the drawer they open (drw: 1 about, 2 cast, 3 episodes, 4 sources; drwY0: where its cards start; qF: the sources' quality) */
 static Scroll panV, panV2, tabV; static Scroll srcV; static float srcTabY = -1; static int srcLastF = -2; /* OUSWISFLIX: the sources' addon pills, slid sideways (srcTabY: where they are) */ static float splitX = -1; static Scroll *dragV; /* panV2: the right one of two lists side by side (each scrolls on its own); splitX: where they part */ static float speed = 1; static int subStyle; /* the subtitles' "Sync & style" tab */
 static int seekHeld; static Tween seekDim; /* the film paused by a seek (to play on once it lands), the shade over it meanwhile */
 extern int player_now(Item *it, char *vid, size_t vcap, const Stream **st);
@@ -201,7 +199,7 @@ static void a_jump(int dir, int b) { (void)b; if (!can_seek()) return; hold_for_
 static double aspAt = -9; static Tween aspK; /* the size just changed: its name shown a moment in its pill */
 static void a_size(int a, int b) { (void)a; (void)b; player_next_aspect(); keep(); aspAt = app_now(); }
 static void a_next(int a, int b) { (void)a; (void)b; player_next(); }
-static void a_panel(int kind, int b) { (void)b; if (panel == kind) { a_back(0, 0); return; } if (drw) drw_close(); /* (OUSWISFLIX: the drawer gives way) */ if (!panel) { orgR = pillR[kind == 3 ? 4 : kind]; srcF = -1; } infoRow = -1; tween_set(&infoA, 0); panel = kind; shownKind = kind; memset(&panV, 0, sizeof panV); memset(&panV2, 0, sizeof panV2); memset(&tabV, 0, sizeof tabV); memset(&srcV, 0, sizeof srcV); srcLastF = -2; subStyle = 0;
+static void a_panel(int kind, int b) { (void)b; if (panel == kind) { a_back(0, 0); return; } if (!panel) { orgR = pillR[kind == 3 ? 4 : kind]; srcF = -1; } infoRow = -1; tween_set(&infoA, 0); panel = kind; shownKind = kind; memset(&panV, 0, sizeof panV); memset(&panV2, 0, sizeof panV2); memset(&tabV, 0, sizeof tabV); memset(&srcV, 0, sizeof srcV); srcLastF = -2; subStyle = 0;
   if (kind >= 1 && kind <= 4) player_tray_open(kind); else player_tray_close();
   { void ph_live_panel_state(int on); void ph_live_panel_open(Scroll *list); ph_live_panel_state(kind == 9); if (kind == 9) ph_live_panel_open(&panV); }
   tween_to(&panA, 1, 0.36f, EASE_WEB); keep(); }
@@ -269,9 +267,8 @@ static int posMode; static SbRect szR[7]; static const char *ST_SZ[7] = { "0", "
 int phone_sub_preview(void) { return posA.to > 0.5f; }
 /* where the subtitles rest, up from the screen's foot (pct: their place, a percent; ui: the controls show) */
 static void pan_geo(float *x, float *y, float *w, float *h);
-#define DRH_ 350.0f /* (the drawer's height: DRH() below) */
 float phone_subs_rest(float pct, int ui) {
-  if (!pad()) { float rest = SB_H * pct / 100.0f; rest = ui ? fmaxf(tabsMode ? 340 : 290, rest) : rest; if (drwA.v > 0.01f) rest = fmaxf(rest, (DRH_ + 130) * drwA.v); return rest; } /* a phone: of the screen, over the bar and pills while they show */
+  if (!pad()) { float rest = SB_H * pct / 100.0f; return ui ? fmaxf(290, rest) : rest; } /* a phone: of the screen, over the bar and pills while they show */
   float ft, fh; film_box(&ft, &fh); float rest = SB_H - ft - fh + fh * pct / 100.0f; if (ui) rest = fmaxf(290 + PM(), rest); /* an iPad: of the film itself (its black bars above and below, upright most of all, kept clear, as Apple's player) */
   if (SB_H > SB_W) { float px, py, pw, ph; pan_geo(&px, &py, &pw, &ph); float k = clampf(panA.v, 0, 1); rest += fmaxf(0, SB_H - py + 24 - rest) * k; } /* upright, the card up: over it, on the film still shown */
   return rest; }
@@ -623,7 +620,7 @@ static void title_draw(float x, float maxW) {
   if (ageLbl[0] && fx < x + maxW - 60) { float w = text_width(ageLbl, 20, 800, 0) + 18, h = text_line_height(27) + 2; gfx_ring(fx, fy - 1, w, h, 7, 1.5f, WHITE_A((int)(170 * ta))); text_draw(ageLbl, fx + 9, fy + h / 2 - text_line_height(20) / 2.0f - 1, 20, 800, WHITE_A((int)(220 * ta)), 0, 0, ALIGN_LEFT); } /* the age: a small outlined badge */
 }
 
-static float barY(void) { return SB_H - (tabsMode ? 136 : 168) - PM(); } /* (the pills under it at SB_H - 118) */
+static float barY(void) { return SB_H - 168 - PM(); } /* (the pills under it at SB_H - 118) */
 static float barX0(void) { return 160 + PM(); }
 static float barX1(void) { return SB_W - 160 - PM(); }
 /* ---- skip intro / recap, and at the credits: watch them or the next episode, bottom right (over the bar when the
@@ -634,7 +631,7 @@ static void prompt_draw(float osd) {
   static Tween prA; static char l0[48], l1[48]; static int kk; static float fill = -1; const char *b0, *b1; float f;
   int k = player_prompt(&b0, &b1, &f); if (k) { kk = k; snprintf(l0, sizeof l0, "%s", b0); snprintf(l1, sizeof l1, "%s", b1); fill = f; }
   tween_to(&prA, k && !panel && !locked ? 1 : 0, 0.32f, EASE_WEB); tween_tick(&prA, phDt); promptN = 0; float a = prA.v; if (a <= 0.01f) return;
-  float h = 84, y = (SB_H - 44 - PM() - h) + (barY() - (tabsMode ? 160 : 70) - h - (SB_H - 44 - PM() - h)) * osd, right = SB_W - 40 - PM() + (1 - a) * 120; gfx_opacity_push(a);
+  float h = 84, y = (SB_H - 44 - PM() - h) + (barY() - 70 - h - (SB_H - 44 - PM() - h)) * osd, right = SB_W - 40 - PM() + (1 - a) * 120; gfx_opacity_push(a);
   int nb = kk == 3 && l1[0] ? 2 : 1; for (int i = nb - 1; i >= 0; i--) { const char *l = i == 0 ? l0 : l1; int main = nb == 1 || i == 1; float tw = text_width(l, 28, 800, 0), w = tw + 56 + (main ? 52 : 0), x = right - w;
     float pk = ppress(x, y, w, h), sc = 1 - 0.05f * pk; gfx_scale_push(sc, sc, x + w / 2, y + h / 2);
     if (main) { gfx_shadow(x, y + 6, w, h, h / 2, 24, BLACK_A(120)); gfx_rrect(x, y, w, h, h / 2, WHITE_A(242)); float fl = (nb == 1 || i == 1) ? fill : -1; if (fl >= 0) { gfx_clip_push(x, y, w * fl, h); gfx_rrect(x, y, w, h, h / 2, col_alpha(ACC2 | 0xff000000u, 0.35f)); gfx_clip_pop(); } /* it fills up: then it acts */
@@ -659,7 +656,7 @@ static void marks_credits_draw(float osd) {
   float t = mkPicked ? (float)(app_now() - mkAt) : 0; int cur = have ? taste_mark(it.id) : TASTE_NONE;
   int want = have && player_credits_now() && !panel && !locked && ((cur == TASTE_NONE && !mkPicked) || (mkPicked && t < 1.9f));
   tween_to(&mA, want ? 1 : 0, want ? 0.32f : 0.4f, EASE_WEB); tween_tick(&mA, phDt); float a = mA.v; if (a <= 0.01f) return;
-  float h = 84, y = (SB_H - 44 - PM() - h) + (barY() - (tabsMode ? 160 : 70) - h - (SB_H - 44 - PM() - h)) * osd, d = 66, gap = 8, pad = 9, right = SB_W - 40 - PM() + (1 - a) * (mkPicked ? 0 : 120);
+  float h = 84, y = (SB_H - 44 - PM() - h) + (barY() - 70 - h - (SB_H - 44 - PM() - h)) * osd, d = 66, gap = 8, pad = 9, right = SB_W - 40 - PM() + (1 - a) * (mkPicked ? 0 : 120);
   if (promptN > 0) y -= h + 16; /* (over the credits' buttons, right edges in line, the same height and glass: one column) */
   /* picked: the others go, the bar closes round the one picked, its word comes in beside it */
   int pi = -1; for (int k = 0; k < 3; k++) if (mkPicked && MKC[k] == mkMark) pi = k;
@@ -681,137 +678,14 @@ static void marks_credits_draw(float osd) {
   if (pi >= 0) { float u = clampf((t - 0.3f) / 0.3f, 0, 1), e = 1 - (1 - u) * (1 - u); gfx_opacity_push(e); /* (its word slides in) */
     text_draw(word, x + pad + d + 16 + (1 - e) * 18, y + h / 2 - text_line_height(28) / 2.0f, 28, 800, WHITE_A(245), 0, 0, ALIGN_LEFT); gfx_opacity_pop(); }
   gfx_clip_pop(); gfx_opacity_pop(); }
-/* ---- OUSWISFLIX: as the owner's reference player, under the bar a row of tabs (Description, Cast, Episodes, Sources);
-   a tap slides a drawer up from the bottom with one row of cards across, slid sideways by the finger: the controls
-   fade, the film stays over it, a tap above it (or the same tab) puts it away. The title and its episode line sit over
-   the bar at the start; the buttons (next episode, sound and subtitles, speed, size) over it at the end. A channel, a
-   live broadcast or a trailer keeps the layout it had ---- */
-static void seek_here(double t);
-extern const char *player_title_type(void); extern const char *player_title_id(void); extern void player_facts(char *out, size_t cap); extern int player_specs(const char **t, const char **icon, int *bold, int max); extern const char *player_backdrop(void); extern const char *player_title_imdb(void); extern int player_people(const char **names, int *kinds, int max);
-static float DRH(void) { return DRH_; }
-static float drwTop0(void) { return SB_H - DRH() - 24 - PM(); }
-static void drw_rows(float *rx0, float *rx1) { float ph_safe_side(int right); float sl = ph_safe_side(0), sr = ph_safe_side(1); *rx0 = fmaxf(40 + PM(), sl + 16); *rx1 = SB_W - fmaxf(40 + PM(), sr + 16); }
-static void drw_close(void) { if (!drw) return; if (drw >= 3) player_tray_close(); drw = 0; tween_to(&drwA, 0, 0.3f, EASE_WEB); ui_show(1); }
-static void a_drw(int k, int b) { (void)b; keep(); if (drw == k && drwA.to > 0.5f) { drw_close(); return; } if (panel) a_back(0, 0);
-  if (k == 3) player_tray_open(1); else if (k == 4) player_tray_open(2); else if (drw >= 3) player_tray_close();
-  drw = k; drwK = k; drwJump = 1; memset(&drwV, 0, sizeof drwV); qF = 0; tween_to(&drwA, 1, 0.34f, EASE_WEB); pplat_haptic_k(HK_TICK, 0.4f); }
-static void a_drwfrom(int a, int b) { (void)a; (void)b; if (can_seek()) seek_here(0); drw_close(); } /* from the beginning */
-static void a_drwpage(int a, int b) { (void)a; (void)b; drw_close(); a_leave(0, 0); } /* to the title's page: the player closes as Back does */
-static void a_drwep(int c, int i) { player_tray_pick(c, i); memset(&drwV, 0, sizeof drwV); keep(); }
-static void a_drwseason(int i, int b) { (void)b; player_tray_set_tab(i); memset(&drwV, 0, sizeof drwV); drwJump = 0; }
-static void a_drwsrc(int i, int b) { (void)b; player_src_pick(i); }
-static void a_drwq(int q, int b) { (void)b; qF = q; memset(&drwV, 0, sizeof drwV); }
-static void a_drwback(int a, int b) { (void)a; (void)b; player_tray_back(); memset(&drwV, 0, sizeof drwV); } /* an episode's sources: back to its season */
-/* a stream's quality, from what its addon wrote (0 all, 1 4K, 2 1080p, 3 720p, 4 other) */
-static int src_q(const char *nm, const char *tt) { char b[1200]; snprintf(b, sizeof b, "%s %s", nm, tt); for (char *p = b; *p; p++) if (*p >= 'A' && *p <= 'Z') *p += 32;
-  if (strstr(b, "2160") || strstr(b, "4k") || strstr(b, "uhd")) return 1; if (strstr(b, "1080")) return 2; if (strstr(b, "720")) return 3; return 4; }
-/* a row of small chips at y, from the start; returns where they end */
-static void drw_chips(float y, const char **L, const int *on, int n, PFn fn, const int *arg) { int rtl = i18n_rtl(); float rx0, rx1; drw_rows(&rx0, &rx1); float s = 0;
-  for (int i = 0; i < n; i++) { float w = text_width(L[i], 24, 700, 0) + 44, h = 52, x = rtl ? rx1 - s - w : rx0 + s;
-    if (on[i]) gfx_rrect(x, y, w, h, h / 2, WHITE_A(240)); else { pglass(x, y, w, h, h / 2, BLACK_A(70), BLACK_A(130), 0, 0); gfx_ring(x, y, w, h, h / 2, 1.5f, WHITE_A(45)); }
-    text_draw(L[i], x + w / 2, y + h / 2 - text_line_height(24) / 2.0f, 24, 700, on[i] ? RGB(0x12, 0x12, 0x16) : WHITE_A(235), 0, 0, ALIGN_CENTER); phit(x, y - 6, w, h + 12, fn, arg[i], 0); s += w + 10; } }
-static void drw_draw(void) {
-  if (drw >= 3 && drwA.to > 0.5f && !player_tray_kind()) { drw = 0; tween_to(&drwA, 0, 0.3f, EASE_WEB); ui_show(1); } /* the player put its list away (a stream chosen, the film over) */
-  if (!tabsMode && drw) drw_close();
-  if (drwA.v <= 0.01f) { drwY0 = -1; return; }
-  int rtl = i18n_rtl(); float a = drwA.v, top = drwTop0(), rx0, rx1; drw_rows(&rx0, &rx1); float rw = rx1 - rx0;
-  gfx_opacity_push(a); gfx_rrect_v(0, top - 260, SB_W, SB_H - top + 260, 0, BLACK_A(0), BLACK_A(215)); gfx_offset_push(0, (1 - a) * 160);
-  int k = drwK, tk = player_tray_kind(); float jumpTo = -1; /* (opened: the episode or the stream playing brought into view) */ float cy = top + 24, s = 0; /* s: how far along the row, from its start */
-#define RX(off, w) (rtl ? rx1 - ((off) - drwV.pos) - (w) : rx0 + ((off) - drwV.pos))
-#define SX(x, w) (rtl ? (x) + (w) : (x))
-  if (!drw) k = 0; /* (closing: its cards go with the shade, nothing redrawn from a list already put away) */
-  if (k == 3 && tk == 1) { int nt = player_tray_ntabs(); if (nt > 1) { const char *L[24]; int on[24], ar[24], n = nt > 24 ? 24 : nt; for (int i = 0; i < n; i++) { L[i] = player_tray_tabname(i); on[i] = i == player_tray_tab(); ar[i] = i; } drw_chips(cy, L, on, n, a_drwseason, ar); cy += 70; } }
-  else if (k == 3 && tk == 5) { const char *L[1] = { T("Episodes") }; int on[1] = { 0 }, ar[1] = { 0 }; drw_chips(cy, L, on, 1, a_drwback, ar); cy += 70; }
-  int qn[5] = { 0 }; if ((k == 4 || (k == 3 && tk == 5)) && (tk == 2 || tk == 5)) { int n = player_src_count(); for (int i = 0; i < n; i++) { const char *nm, *tt; int on, op; if (player_src_row(i, &nm, &tt, &on, &op) == 3) { qn[0]++; qn[src_q(nm, tt)]++; } }
-    const char *QL[5] = { T("All"), "4K", "1080p", "720p", T("Other") }; const char *L[5]; int on[5], ar[5], m = 0; for (int q = 0; q < 5; q++) if (q == 0 || qn[q]) { L[m] = QL[q]; on[m] = qF == q; ar[m++] = q; }
-    if (qF && !qn[qF]) qF = 0; if (k == 4) { drw_chips(cy, L, on, m, a_drwq, ar); cy += 70; } }
-  float ch = top + DRH() - cy - 6; drwY0 = cy; gfx_clip_push(0, cy - 8, SB_W, ch + 14); hcY0 = cy - 8; hcY1 = cy + ch + 6;
-  if (k == 1) { /* the title: its poster, name, line, summary, the stream's specs, and two buttons */
-    const char *ds, *po, *yr, *gn; extern void player_about(const char **desc, const char **poster, const char **year, const char **genre); player_about(&ds, &po, &yr, &gn);
-    float pw = 160, phh = 240, x = rtl ? rx1 - pw : rx0; if (phh > ch) { phh = ch; pw = phh * 2 / 3; x = rtl ? rx1 - pw : rx0; }
-    GLuint t = po && *po ? img_get_shaped(po, (int)pw, (int)phh, 14, 1) : 0; if (!t || !ph_picture(t, x, cy, pw, phh, 14, WHITE_A(255))) ph_box(x, cy, pw, phh, 14);
-    float tx = rtl ? rx0 : rx0 + pw + 30, tw = rw - pw - 30, y = cy;
-    text_draw(player_name(), SX(tx, tw), y, 34, 800, WHITE_A(250), -0.3f, tw, ALIGN_START); y += 50;
-    { char ln[400], f[300]; player_facts(f, sizeof f); int ep = !player_is_trailer() && strstr(f, "S") == f; snprintf(ln, sizeof ln, "%s%s%s%s%s", yr, yr[0] && gn[0] ? "  \xc2\xb7  " : "", gn, ep && (yr[0] || gn[0]) ? "  \xc2\xb7  " : "", ep ? f : "");
-      if (ln[0]) { text_draw(ln, SX(tx, tw), y, 23, 600, WHITE_A(170), 0, tw, ALIGN_START); y += 38; } }
-    if (ds && *ds) { int nl = text_draw_wrapped(ds, SX(tx, tw), y, tw, 3, 23, 500, WHITE_A(215), 0, ALIGN_START, 31); y += nl * 31 + 10; }
-    { const char *st[8], *si[8]; int sb[8], ns = player_specs(st, si, sb, 8); float sx = 0, by = cy + phh - 56 - 50; if (by < y) by = y;
-      for (int i = 0; i < ns && by + 40 < cy + phh - 60; i++) { if (si[i]) continue; float w = text_width(st[i], 21, 800, 0.4f) + 22; if (sx + w > tw) break; float bx = rtl ? tx + tw - sx - w : tx + sx;
-        gfx_ring(bx, by, w, 36, 8, 1.5f, WHITE_A(sb[i] ? 190 : 110)); text_draw(st[i], bx + w / 2, by + 18 - text_line_height(21) / 2.0f, 21, 800, WHITE_A(sb[i] ? 240 : 200), 0.4f, 0, ALIGN_CENTER); sx += w + 10; } }
-    { float h = 56, by = cy + phh - h, sx = 0; const char *L[2] = { T("Watch from the beginning"), T("Go to the title") }; PFn F[2] = { a_drwfrom, a_drwpage };
-      for (int i = 0; i < 2; i++) { if (i == 0 && (player_is_trailer() || !can_seek())) continue; float w = text_width(L[i], 25, 700, 0) + (i == 0 ? 50 + 40 : 50), bx = rtl ? tx + tw - sx - w : tx + sx; float pk = ppress(bx, by, w, h);
-        if (i == 0) { gfx_rrect(bx, by, w, h, h / 2, WHITE_A((int)(245 - 30 * pk))); icon_draw("p_play", rtl ? bx + w - 25 - 30 : bx + 22, by + h / 2 - 15, 30, RGB(0x12, 0x12, 0x16)); text_draw(L[i], rtl ? bx + w - 25 - 40 : bx + 22 + 40, by + h / 2 - text_line_height(25) / 2.0f, 25, 700, RGB(0x12, 0x12, 0x16), 0, 0, rtl ? ALIGN_RIGHT : ALIGN_LEFT); }
-        else { pglass(bx, by, w, h, h / 2, BLACK_A(70), BLACK_A(130), 0, pk); gfx_ring(bx, by, w, h, h / 2, 1.5f, WHITE_A(60)); text_draw(L[i], bx + w / 2, by + h / 2 - text_line_height(25) / 2.0f, 25, 700, WHITE_A(240), 0, 0, ALIGN_CENTER); }
-        phit(bx, by - 6, w, h + 12, F[i], 0, 0); sx += w + 14; } }
-    s = rw; }
-  else if (k == 2) { /* the cast: round photos, the name, the part */
-    const Credit *c = NULL; int n = credits_get(player_title_type(), player_title_imdb(), &c);
-    if (n == 0) { /* (TMDB has none, or the title isn't known there: the details' own names, without photos) */
-      static Credit own[24]; const char *nm[24]; int kd[24]; int m = player_people(nm, kd, 24);
-      for (int i = 0; i < m; i++) { memset(&own[i], 0, sizeof own[i]); snprintf(own[i].name, sizeof own[i].name, "%s", nm[i]); own[i].kind = kd[i] == 1 ? CRED_DIRECTOR : kd[i] == 2 ? CRED_WRITER : CRED_CAST; }
-      c = own; n = m; }
-    if (n < 0) spinner(rtl ? rx1 - 60 : rx0 + 60, cy + 90, 20);
-    else if (n == 0) text_draw(T("None found"), SX(rx0, rw), cy + 60, 25, 600, WHITE_A(170), 0, rw, ALIGN_START);
-    for (int i = 0; i < n && i < 40; i++) { float w = 176, d = 150, x = RX(s, w); s += w + 18; if (x + w < 0 || x > SB_W) continue;
-      GLuint t = c[i].img[0] ? img_get_shaped(c[i].img, (int)d, (int)d, d / 2, 1) : 0; if (!t || !ph_picture(t, x + (w - d) / 2, cy, d, d, d / 2, WHITE_A(255))) { gfx_circle(x + w / 2, cy + d / 2, d / 2, WHITE_A(22)); icon_draw("ph_user", x + w / 2 - 34, cy + d / 2 - 34, 68, WHITE_A(120)); }
-      int nl = text_draw_wrapped(c[i].name, x + w / 2, cy + d + 12, w, 2, 23, 700, WHITE_A(240), 0, ALIGN_CENTER, 28);
-      const char *r = c[i].kind == CRED_DIRECTOR ? T("Director") : c[i].kind == CRED_WRITER ? T("Writer") : c[i].role[0] ? T(c[i].role) : ""; if (*r) text_draw(r, x + w / 2, cy + d + 14 + nl * 28, 20, 500, WHITE_A(150), 0, w, ALIGN_CENTER); } }
-  else if (k == 3 && tk == 1) { /* the episodes: their stills, the one playing marked */
-    int nc = player_tray_ncols(); float w = 300, thh = 169; if (thh + 70 > ch) { thh = ch - 70; w = thh * 16 / 9; }
-    for (int c = 0; c < nc; c++) { int n = player_tray_count(c); for (int i = 0; i < n; i++) { const char *lb, *sub, *vl, *th; int on, spin, tool; int kk = player_tray_item(c, i, &lb, &sub, &vl, &th, &on, &spin, &tool);
-      if (kk != 1 && kk != 2) continue; float x = RX(s, w); s += w + 18; if (on && kk == 2 && jumpTo < 0) jumpTo = s - w - 18; if (x + w < 0 || x > SB_W) continue;
-      if (kk == 1) { ph_box(x, cy, w, thh, 16); continue; }
-      { extern int player_tray_item_hid(int c, int i); int hid = player_tray_item_hid(c, i); const char *bg = player_backdrop(); int noStill = !th || !*th || img_shaped_failed(th, (int)w, (int)thh, 16, 1);
-        if (hid && !noStill && spoil_blurable(th)) spoil_picture(th, x, cy, w, thh, 16);
-        else if (noStill) { GLuint bt = bg[0] ? img_get_shaped(bg, (int)w, (int)thh, 16, 1) : 0; if (!bt || !ph_picture(bt, x, cy, w, thh, 16, WHITE_A(150))) ph_box(x, cy, w, thh, 16); }
-        else { GLuint t = img_get_shaped(th, (int)w, (int)thh, 16, 1); if (!t || !ph_picture(t, x, cy, w, thh, 16, WHITE_A(255))) ph_box(x, cy, w, thh, 16); } }
-      if (on && jumpTo < 0) jumpTo = s - w - 18;
-      if (on) { gfx_ring(x - 3, cy - 3, w + 6, thh + 6, 19, 3, WHITE_A(240)); const char *np = T("Now playing"); float bw = text_width(np, 20, 700, 0) + 28, bh = 34, bx = rtl ? x + w - 10 - bw : x + 10, by = cy + thh - 10 - bh;
-        gfx_rrect(bx, by, bw, bh, bh / 2, BLACK_A(170)); text_draw(np, bx + bw / 2, by + bh / 2 - text_line_height(20) / 2.0f, 20, 700, WHITE_A(245), 0, 0, ALIGN_CENTER); }
-      text_draw(lb, SX(x, w), cy + thh + 12, 25, 700, WHITE_A(on ? 255 : 235), 0, w, ALIGN_START); if (sub && *sub) text_draw(sub, SX(x, w), cy + thh + 46, 20, 500, WHITE_A(150), 0, w, ALIGN_START);
-      phit(x, cy, w, thh + 70, a_drwep, c, i); } } }
-  else if (tk == 2 || tk == 5) { /* the streams: a card each, its addon's words as written, the one playing marked */
-    int n = player_src_count(), shown = 0; float w = 440; if (!n) spinner(rtl ? rx1 - 60 : rx0 + 60, cy + 60, 20);
-    for (int i = 0; i < n; i++) { const char *nm, *tt; int on, op; int kk = player_src_row(i, &nm, &tt, &on, &op);
-      if (kk == 1) { float x = RX(s, w); s += w + 18; if (!(x + w < 0 || x > SB_W)) ph_box(x, cy, w, ch - 10, 20); continue; }
-      if (kk == 0 && !shown && !qn[0]) { text_draw_wrapped(nm, SX(RX(s, rw * 0.8f), rw * 0.8f), cy + 20, rw * 0.8f, 3, 24, 500, WHITE_A(160), 0, ALIGN_START, 30); s += rw * 0.8f; continue; }
-      if (kk != 3 || (qF && src_q(nm, tt) != qF)) continue; float x = RX(s, w); s += w + 18; shown++; if (on && jumpTo < 0) jumpTo = s - w - 18; if (x + w < 0 || x > SB_W) continue;
-      float h = ch - 10, pk = ppress(x, cy, w, h); gfx_rrect(x, cy, w, h, 20, on ? col_alpha(ACC, 0.30f) : WHITE_A(pk > 0 ? (int)(16 + 22 * pk) : 14)); gfx_ring(x, cy, w, h, 20, on ? 2.5f : 1.5f, on ? WHITE_A(230) : WHITE_A(40));
-      const char *ns[6], *dd[14]; int nl[6], dl[14], nn = lines_of(nm, ns, nl, 6), nd = lines_of(tt, dd, dl, 14); char b[400]; float y = cy + 18;
-      for (int q = 0; q < nn && q < 2; q++) { snprintf(b, sizeof b, "%.*s", nl[q], ns[q]); text_draw(b, SX(x + 20, w - 40 - (on ? 40 : 0)), y, 25, 800, WHITE_A(250), 0, w - 40 - (on ? 40 : 0), ALIGN_START); y += 32; }
-      if (on) icon_draw("ph_check", rtl ? x + 14 : x + w - 50, cy + 14, 36, WHITE_A(240));
-      y += 6; for (int q = 0; q < nd && y + 28 < cy + h - 10; q++) { snprintf(b, sizeof b, "%.*s", dl[q], dd[q]); text_draw(b, SX(x + 20, w - 40), y, 21, 500, WHITE_A(200), 0, w - 40, ALIGN_START); y += 28; }
-      phit(x, cy, w, h, a_drwsrc, i, 0); } }
-  else if (k) spinner(rtl ? rx1 - 60 : rx0 + 60, cy + 60, 20);
-#undef RX
-#undef SX
-  hcY0 = -1e9f; hcY1 = 1e9f; gfx_clip_pop();
-  drwV.max = s - 18 - rw; if (drwV.max < 0) drwV.max = 0;
-  if (drwJump && drw) { if (jumpTo >= 0) { drwV.pos = jumpTo - 40; if (drwV.pos > drwV.max) drwV.pos = drwV.max; if (drwV.pos < 0) drwV.pos = 0; drwJump = 0; } else if (k < 3) drwJump = 0; } /* (a list still coming: once the one playing is in it) */
-  scroll_tick(&drwV);
-  gfx_offset_pop(); gfx_opacity_pop(); }
-/* the tabs: at the foot while the controls show, over the drawer while it is up */
-static void tabs_draw(void) {
-  float al = locked ? 0 : fmaxf(uiA.v * (1 - panA.v), drwA.v) * (1 - seekK.v); if (!tabsMode || al < 0.01f) return;
-  int rtl = i18n_rtl(); float rx0, rx1; drw_rows(&rx0, &rx1); const char *L[4]; int K[4], n = 0;
-  L[n] = T("Description"); K[n++] = 1; L[n] = T("Cast and crew"); K[n++] = 2; if (player_has_eps()) { L[n] = T("Episodes"); K[n++] = 3; } L[n] = T("Sources"); K[n++] = 4;
-  float h = 58, closedY = SB_H - 94 - PM(), openY = drwTop0() - h - 22, y = closedY + (openY - closedY) * drwA.v + (1 - al) * 120 * (1 - drwA.v), s = 0;
-  gfx_opacity_push(al);
-  for (int i = 0; i < n; i++) { float w = text_width(L[i], 25, 700, 0) + 50, x = rtl ? rx1 - s - w : rx0 + s; int on = drw == K[i] && drwA.to > 0.5f; float pk = ppress(x, y, w, h), sc = 1 - 0.05f * pk;
-    gfx_scale_push(sc, sc, x + w / 2, y + h / 2);
-    if (on) gfx_rrect(x, y, w, h, h / 2, WHITE_A(245)); else { pglass(x, y, w, h, h / 2, BLACK_A(64), BLACK_A(120), 0, pk); gfx_ring(x, y, w, h, h / 2, 1.5f, WHITE_A(45)); }
-    text_draw(L[i], x + w / 2, y + h / 2 - text_line_height(25) / 2.0f, 25, 700, on ? RGB(0x12, 0x12, 0x16) : WHITE_A(238), 0, 0, ALIGN_CENTER); gfx_scale_pop();
-    phit(x, y - 8, w, h + 16, a_drw, K[i], 0); s += w + 12; }
-  gfx_opacity_pop(); }
 void phone_player_draw(void) {
-  { extern int player_live_channel(void); tabsMode = !player_is_trailer() && !player_live_channel() && !live_now(); } /* OUSWISFLIX: the tabs under the bar (a channel, a live broadcast, a trailer: as before) */
   nhit = 0; nholds = 0; { static char last[16]; const char *m = phone_fit_only() ? "fit" : player_aspect(); if (strcmp(m, last)) { snprintf(last, sizeof last, "%s", m); void video_size_mode(const char *mode); video_size_mode(m); } } /* the picture's size: libVLC's own scaling */ int play = !player_paused() || seekHeld; /* (a seek holding the film: it plays on after) */
   { extern int player_failed(void); int lv = player_live();
     if (!lv && !locked) { if (player_failed()) { if (!ui_on()) ui_show(1); keep(); } else if (ui_on() && !panel) ui_show(0); } /* the first loading is the title's art, its logo and line alone: no controls over it (a failure brings them back, for Back and Sources) */ }
-  { float hx, hy; if (ph_pointer(&hx, &hy) && ui_on() && app_now() - ptrAt < 60 && (hy > barY() - (tabsMode ? 200 : 70) || hy < 170 + PM())) keep(); } /* (the pointer resting on the controls: they stay) */
+  { float hx, hy; if (ph_pointer(&hx, &hy) && ui_on() && app_now() - ptrAt < 60 && (hy > barY() - 70 || hy < 170 + PM())) keep(); } /* (the pointer resting on the controls: they stay) */
   if (kbLvlAt > 0 && app_now() - kbLvlAt > 1.0 && G.mode != 3) { kbLvlAt = 0; tween_to(&lvlA, 0, 0.4f, EASE_CSS_EASE); } /* (the volume set by its keys: the meter goes) */
-  if (ui_on() && play && !panel && !drw && !G.on && app_now() > hideAt) ui_show(0);
-  tween_tick(&uiA, phDt); tween_tick(&panA, phDt); tween_tick(&drwA, phDt);
+  if (ui_on() && play && !panel && !G.on && app_now() > hideAt) ui_show(0);
+  tween_tick(&uiA, phDt); tween_tick(&panA, phDt);
   tween_to(&lockA, locked && app_now() - lockShownAt < 2.5 ? 1 : 0, 0.2f, EASE_CSS_EASE); tween_tick(&lockA, phDt);
   tween_tick(&bubA, phDt); tween_tick(&pressA, phDt); tween_tick(&btnA, phDt); tween_tick(&lvlA, phDt); tween_tick(&jumpA, phDt);
   { extern int player_waiting_picture(void); static double waitAt; static double lastT, movedAt; double tn = player_time(); if (fabs(tn - lastT) > 0.001) movedAt = app_now(); lastT = tn;
@@ -829,14 +703,14 @@ void phone_player_draw(void) {
   if (seekDim.v > 0.01f) gfx_rect(0, 0, SB_W, SB_H, BLACK_A((int)(80 * seekDim.v))); /* a seek on its way: the film a little dimmed */
   { static int was; int on = G.mode == 4 || G.mode == 1; if (on && !was) seekStartAt = app_now(); was = on; }
   { int sk = (G.mode == 4 || G.mode == 1) && sp_active(); tween_to(&seekK, sk, sk ? 0.18f : 0.45f, EASE_CSS_EASE); tween_tick(&seekK, phDt); } /* (seeking with previews: everything but the bar steps back) */
-  float a = locked ? 0 : uiA.v * (1 - panA.v) * (1 - drwA.v); /* (OUSWISFLIX: the drawer up too) */ /* a panel up: the controls slide away behind it */
+  float a = locked ? 0 : uiA.v * (1 - panA.v); /* a panel up: the controls slide away behind it */
   if (a > 0.01f) { gfx_opacity_push(a);
     gfx_rrect_v(0, 0, SB_W, 300, 0, BLACK_A(185), BLACK_A(0)); { float rw = SB_W * 0.62f, rh = 300; gfx_alpha_tex(gfx_radial_tex(), -rw, -rh, 2 * rw, 2 * rh, BLACK_A(95)); } /* a deeper shade at the top left, fading every way from the corner (a band with a hard edge at the middle before): the logo stands out on bright pictures */ gfx_rrect_v(0, SB_H - 380, SB_W, 380, 0, BLACK_A(0), BLACK_A(185));
     /* the top: slides up as it goes */
     gfx_offset_push(0, -(1 - a) * 150); gfx_opacity_push(1 - seekK.v);
     gfx_rrect(SB_W / 2 - 36, 14, 72, 8, 4, WHITE_A(130)); /* a handle at the top: a swipe down closes it */
     circle(backX(), TOPY, TOPR, "ph_back", 0, a_leave, 0); /* OUSWISFLIX: back, top left, with the other buttons */
-    if (!tabsMode) title_draw(backX() + TOPR + 24, SB_W - 680 - PM() - 2 * TOPR - 24); /* (its name beside it; OUSWISFLIX: with the tabs, over the bar instead) */
+    title_draw(backX() + TOPR + 24, SB_W - 680 - PM() - 2 * TOPR - 24); /* (its name beside it) */
     { int cs = cast_icon_state(); if (cs == 0) gfx_opacity_push(0.5f); circle(TVX, TOPY, TOPR, cs == 3 ? "ph_cast_on" : "ph_cast", 0, a_tv, 0); /* (connected: the TV-connected icon, nothing else) */ if (cs == 0) gfx_opacity_pop();
       if (cs == 2) { float ph = fmodf((float)app_now(), 1.2f) / 1.2f, rr = TOPR + 4 + 14 * ph; gfx_ring(TVX - rr, TOPY - rr, 2 * rr, 2 * rr, rr, 2.5f, col_alpha(ACC2 | 0xff000000u, 0.7f * (1 - ph))); } } circle(LOCKX, TOPY, TOPR, "lock", 0, a_lock, 0);
     dlSlotL = 0; { Item it_; char v_[SB_VID]; const Stream *s_; if (player_now(&it_, v_, sizeof v_, &s_) && !strncmp(s_->url, "file:", 5)) { /* playing a download: where the download button would be, a quiet glass capsule saying it plays from the phone (no connection needed); a tap opens Downloads */
@@ -912,19 +786,15 @@ void phone_player_draw(void) {
     { const char *L[7]; const char *I[7]; int K[7], n = 0; int tr2 = player_is_trailer(); /* the next episode first; each says what it holds: the speed as a number, the subtitles' language */
       { extern int player_live_channel(void); if (player_live_channel() && live_catalogs() > 0) { L[n] = T("Channels"); I[n] = "wn_live"; K[n++] = 9; } } /* a channel: the others, to switch */
       if (player_has_next()) { L[n] = NULL; I[n] = "p_next"; K[n++] = 7; }
-      if (player_has_eps() && !tabsMode) { L[n] = NULL; I[n] = "p_eps"; K[n++] = 1; } /* (OUSWISFLIX: with the tabs, the episodes and the sources are tabs) */
+      if (player_has_eps()) { L[n] = NULL; I[n] = "p_eps"; K[n++] = 1; }
       L[n] = NULL; I[n] = "p_cc/p_spk"; K[n++] = 4; /* subtitles and sound: both inside */
-      if (!tr2 && !tabsMode) { L[n] = NULL; I[n] = "p_src"; K[n++] = 2; }
+      if (!tr2) { L[n] = NULL; I[n] = "p_src"; K[n++] = 2; }
       static char sp[16]; snprintf(sp, sizeof sp, "%g\xc3\x97", speed); if (!lv) { L[n] = sp; I[n] = NULL; K[n++] = 6; } /* (a live broadcast: no speed) */
       { static char an[64]; const char *m = player_aspect(); snprintf(an, sizeof an, "%s", !strcmp(m, "fill") ? T("Fill the screen") : !strcmp(m, "zoom") ? T("Zoom") : T("Original")); tween_to(&aspK, app_now() - aspAt < 1.6 ? 1 : 0, app_now() - aspAt < 1.6 ? 0.3f : 0.35f, EASE_WEB); tween_tick(&aspK, phDt);
         if (!phone_fit_only()) { L[n] = aspK.v > 0.01f ? an : NULL; I[n] = "p_asp"; K[n++] = 8; } } /* its name unfolds a moment after a change, then it folds back to its sign */
       float tot = 0, ws[7]; for (int i = 0; i < n; i++) { ws[i] = L[i] ? text_width(L[i], 27, 700, 0) + (I[i] ? icons_w(I[i]) + 12 : 0) + 56 : icons_w(I[i]) + 58; if (K[i] == 8 && L[i]) { float w0 = icons_w(I[i]) + 58; ws[i] = w0 + (ws[i] - w0) * aspK.v; } tot += ws[i] + 14; } tot -= 14; /* (the size pill unfolding: the others make room as it does) */
       float x = SB_W - 40 - PM() - tot, y = SB_H - 112 - PM(); if (x < 30) x = 30; /* pushed right: the stream's specs on the left */
-      if (tabsMode) { float rx0, rx1; drw_rows(&rx0, &rx1); y = by - 44 - 78; x = i18n_rtl() ? rx0 : rx1 - tot; /* OUSWISFLIX: over the bar at its end; the title and its episode line at its start */
-        float tw0 = rx1 - rx0 - tot - 60; if (tw0 > 120) { char f[300]; player_facts(f, sizeof f); float tx = i18n_rtl() ? rx1 : rx0; int al = i18n_rtl() ? ALIGN_RIGHT : ALIGN_LEFT; float ny = by - 40 - text_line_height(38);
-          text_draw(player_name(), tx + 1, ny + 2, 38, 800, BLACK_A(110), -0.4f, tw0, al); text_draw(player_name(), tx, ny, 38, 800, WHITE_A(250), -0.4f, tw0, al);
-          if (f[0]) { float fy = ny - text_line_height(25) - 6; text_draw(f, tx + 1, fy + 2, 25, 700, BLACK_A(110), 0, tw0, al); text_draw(f, tx, fy, 25, 700, WHITE_A(225), 0, tw0, al); } } }
-      if (!tabsMode) { extern int player_specs(const char **t, const char **icon, int *bold, int max); const char *st[8], *si[8]; int sb[8], ns = player_specs(st, si, sb, 8); float sx = 44 + PM(), cy = y + 39, lim = x - 28, fs = 23;
+      { extern int player_specs(const char **t, const char **icon, int *bold, int max); const char *st[8], *si[8]; int sb[8], ns = player_specs(st, si, sb, 8); float sx = 44 + PM(), cy = y + 39, lim = x - 28, fs = 23;
         for (int i = 0; i < ns && sx < lim - 60; i++) { int b = sb[i]; float iw = si[i] ? 34 : 0, tw = text_width(st[i], fs, b ? 800 : 600, b ? 0.5f : 0), w = b ? tw + 22 : tw + iw, gap = i ? (si[i] && !si[i - 1] ? 26 : 20) : 0;
           if (si[i] && !strcmp(st[i], "|")) continue;
           char cut[100]; if (si[i] && !strcmp(si[i], "p_cc")) { snprintf(cut, sizeof cut, "%s", st[i]); char *d = strstr(cut, " \xc2\xb7 "); if (d) *d = 0; st[i] = cut; tw = text_width(st[i], fs, 600, 0); w = tw + iw; } /* the subtitle: its language alone */
@@ -935,9 +805,8 @@ void phone_player_draw(void) {
       for (int i = 0; i < n; i++) { int lit = (K[i] == panel) || (K[i] == 4 && panel == 3); PFn fn = K[i] == 7 ? a_next : K[i] == 8 ? a_size : a_panel; { if (K[i] == 8) pillLK = aspK.v; float pw_ = pill(x, y, I[i], L[i], lit || (K[i] == 6 && fabsf(speed - 1) > 0.01f) || (K[i] == 8 && strcmp(player_aspect(), "fit")), fn, K[i]); /* lit too: a speed or a size other than the usual */ if (K[i] >= 0 && K[i] < 10) pillR[K[i]] = rect(x, y, pw_, 78); x += pw_ + 14; } } }
     gfx_opacity_pop();
     gfx_offset_pop(); gfx_opacity_pop(); }
-  drw_draw(); tabs_draw(); /* OUSWISFLIX: the drawer and its tabs, over the controls */
   if (waitA.v * (1 - seekK.v) > 0.01f) { float cx = SB_W / 2, cy = SB_H / 2 - 20; gfx_opacity_push(waitA.v * (1 - seekK.v)); /* (seeking with previews: the picture has the middle) */ gfx_circle(cx, cy, 86, BLACK_A((int)(115 * fmaxf(a, 0.6f)))); spinner(cx, cy, 52); /* (its disc never thinner than without the controls: no gap as they fade in) */ gfx_opacity_pop(); } /* on its own: with the controls or without */
-  { void ph_glass_picture_live(const unsigned char *rgba, int w, int h); int frost = panA.v > 0.01f || dlyA.v > 0.01f || drwA.v > 0.01f; /* the glass: the film copied a quarter size as often as the copies come back, while anything of the player's shows */
+  { void ph_glass_picture_live(const unsigned char *rgba, int w, int h); int frost = panA.v > 0.01f || dlyA.v > 0.01f; /* the glass: the film copied a quarter size as often as the copies come back, while anything of the player's shows */
     if ((a > 0.01f || frost) && player_live()) { void video_snap_ask(int w, int h); int video_snap_take(unsigned char *rgba, int cap, int *w, int *h);
 #ifdef SB_IOS
       static unsigned char px[1024 * 512 * 4]; int sw = 0, sh = 0; extern float ph_vid_rect[4]; int W = (int)((ph_vid_rect[2] > 1 ? ph_vid_rect[2] : SB_W) / 2), H = (int)((ph_vid_rect[3] > 1 ? ph_vid_rect[3] : SB_H) / 2); if (W > 1024) W = 1024; if (H > 512) H = 512; /* (half size: a quarter looked soft on an iPhone's screen; a phone too slow for it is given a quarter by video_ios.m) */
@@ -1055,11 +924,11 @@ float phone_subs_dx(void) { float px, py, pw, ph; pan_geo(&px, &py, &pw, &ph); i
 static float panTop(void) { float px, py, pw, ph; pan_geo(&px, &py, &pw, &ph); return py; }
 static float panRight(void) { float px, py, pw, ph; pan_geo(&px, &py, &pw, &ph); return px + pw; }
 static int in_panel(float x, float y) { if (panA.v < 0.5f) return 0; float px, py, pw, ph; pan_geo(&px, &py, &pw, &ph); return x >= px && (!pad() || x < px + pw) && y >= py && y <= py + ph; }
-static int on_bar(float x, float y) { return ui_on() && !panel && drwA.v < 0.3f && !live_now() && fabsf(y - barY()) < 54 && x >= barX0() - 40 && x <= barX1() + 40; }
+static int on_bar(float x, float y) { return ui_on() && !panel && !live_now() && fabsf(y - barY()) < 54 && x >= barX0() - 40 && x <= barX1() + 40; }
 int phone_player_finger(const SDL_Event *e) {
   float x = e->tfinger.x * SB_W, y = e->tfinger.y * SB_H; double now = e->tfinger.timestamp / 1000.0;
   if (G.on && e->tfinger.fingerId != Z.id) { /* another finger: a pinch (its own events) */
-    if (e->type == SDL_FINGERDOWN && !Z.two && !locked && !panel && !drw && player_live() && !phone_fit_only()) { Z.two = 1; Z.id2 = e->tfinger.fingerId; Z.x2 = x; Z.y2 = y; Z.d0 = hypotf(Z.x2 - G.x, Z.y2 - G.y); if (Z.d0 < 40) Z.d0 = 40;
+    if (e->type == SDL_FINGERDOWN && !Z.two && !locked && !panel && player_live() && !phone_fit_only()) { Z.two = 1; Z.id2 = e->tfinger.fingerId; Z.x2 = x; Z.y2 = y; Z.d0 = hypotf(Z.x2 - G.x, Z.y2 - G.y); if (Z.d0 < 40) Z.d0 = 40;
       if (G.mode == 1) tween_to(&bubA, 0, 0.2f, EASE_CSS_EASE); if (G.mode == 2 || G.mode == 3) tween_to(&lvlA, 0, 0.2f, EASE_CSS_EASE); G.mode = 6; return 1; }
     if (Z.two && e->tfinger.fingerId == Z.id2) {
       if (e->type == SDL_FINGERMOTION) { Z.x2 = x; Z.y2 = y; void video_pinch(float k); video_pinch(hypotf(Z.x2 - G.x, Z.y2 - G.y) / Z.d0); }
@@ -1069,8 +938,7 @@ int phone_player_finger(const SDL_Event *e) {
     if (posA.to > 0.5f) { G.on = 1; G.mode = 21; G.x0 = G.x = G.lx = x; G.y0 = G.y = G.ly = y; G.v0 = player_sub_pos(); posAt = app_now(); return 1; } /* the Position card open: a finger anywhere on the picture moves them */
     if (dlyR.w > 0 && dlyA.to > 0.5f && x >= dlyR.x && x < dlyR.x + dlyR.w && y >= dlyR.y && y < dlyR.y + dlyR.h + 20) { G.on = 1; G.mode = 9; G.x0 = G.x = G.lx = x; G.y0 = G.y = G.ly = y; dlyAt = app_now(); return 1; }
     if (locked) { lockHold = hypotf(x - LOCKX, y - TOPY) < TOPR + 30 && lockA.v > 0.5f ? app_now() : 0; if (!lockHold) lockShownAt = app_now(); if (lockHold) pplat_haptic(); } G.on = 1; G.x0 = G.x = G.lx = x; G.y0 = G.y = G.ly = y; G.t0 = G.lt = now; keep();
-    if (!locked && drw && drwA.to > 0.5f && drwY0 > 0 && y >= drwY0 - 8 && y < drwTop0() + DRH()) { G.mode = 33; drwJump = 0; drwV.drag = 1; drwV.vel = 0; G.vel = 0; downAt = app_now(); } /* OUSWISFLIX: the drawer's cards: sideways */
-    else if (!locked && on_bar(x, y) && can_seek()) { G.mode = 4; hold_for_seek(); double d = player_dur(); scrubT = (float)(d > 0 ? clampf((x - barX0()) / (barX1() - barX0()), 0, 1) * d : 0); }
+    if (!locked && on_bar(x, y) && can_seek()) { G.mode = 4; hold_for_seek(); double d = player_dur(); scrubT = (float)(d > 0 ? clampf((x - barX0()) / (barX1() - barX0()), 0, 1) * d : 0); }
     else if (!locked && in_panel(x, y) && TD.on != 3 && y < panTop() + 120 && !(x > panRight() - 72 - 60)) { G.mode = 12; } /* the tray's title: taken any way once the finger moves (the x stays a tap) */
     else if (!locked && in_panel(x, y) && panel == 9 && chTabY > 0 && y >= chTabY && y < chTabY + 66) { G.mode = 31; tabV.drag = 1; tabV.vel = 0; downAt = app_now(); } /* the channels' pills: sideways */
     else if (!locked && in_panel(x, y) && srcTabY > 0 && y >= srcTabY && y < srcTabY + 66) { G.mode = 32; srcV.drag = 1; srcV.vel = 0; G.vel = 0; downAt = app_now(); } /* OUSWISFLIX: the sources' addon pills: sideways */
@@ -1080,7 +948,6 @@ int phone_player_finger(const SDL_Event *e) {
   if (e->type == SDL_FINGERMOTION) { float dx = x - G.x0, dy = y - G.y0; G.x = x; G.y = y; if (hypotf(dx, dy) > 24) tween_to(&pressA, 0, 0.12f, EASE_CSS_EASE); if (locked) return 1;
     if (G.mode == 8) return 1;
     if (G.mode == 31) { float d = G.lx - x; if (tabV.pos < 0 || tabV.pos > tabV.max) d *= 0.4f; tabV.pos += d; float dt = (float)(now - G.lt); if (dt > 0.001f) G.vel = G.vel * 0.3f + d / dt * 0.7f; G.lx = x; G.ly = y; G.lt = now; return 1; }
-    if (G.mode == 33) { float d = (G.lx - x) * (i18n_rtl() ? -1 : 1); if (drwV.pos < 0 || drwV.pos > drwV.max) d *= 0.4f; drwV.pos += d; float dt = (float)(now - G.lt); if (dt > 0.001f) G.vel = G.vel * 0.3f + d / dt * 0.7f; G.lx = x; G.ly = y; G.lt = now; return 1; } /* (as the sources' pills) */
     if (G.mode == 32) { float d = (G.lx - x) * (i18n_rtl() ? -1 : 1); /* right to left the row is drawn mirrored: it follows the finger all the same */ if (srcV.pos < 0 || srcV.pos > srcV.max) d *= 0.4f; srcV.pos += d; float dt = (float)(now - G.lt); if (dt > 0.001f) G.vel = G.vel * 0.3f + d / dt * 0.7f; G.lx = x; G.ly = y; G.lt = now; return 1; }
     if (G.mode == 30) { G.lx = x; G.ly = y; G.lt = now; return 1; } /* a channel swiped sideways: decided as it is let go */
     if (G.mode == 5 && TD.on != 3 && dx > 22 && dx > fabsf(dy) * 1.3f) { dragV->drag = 0; dragV->vel = 0; G.mode = 12; } /* the list pushed sideways: the tray is taken instead */
@@ -1096,7 +963,6 @@ int phone_player_finger(const SDL_Event *e) {
     if (G.mode == 6) { if (Z.two) { void video_pinch(float k); video_pinch(hypotf(Z.x2 - G.x, Z.y2 - G.y) / Z.d0); } return 1; }
     if (G.mode == 4) { double d = player_dur(); scrubT = (float)(d > 0 ? clampf((x - barX0()) / (barX1() - barX0()), 0, 1) * d : 0); keep(); }
     else if (G.mode == 5) { float d = G.ly - y; if (dragV->pos < 0 || dragV->pos > dragV->max) d *= 0.4f; dragV->pos += d; float dt = (float)(now - G.lt); if (dt > 0.001f) G.vel = G.vel * 0.3f + d / dt * 0.7f; }
-    else if (!G.mode && hypotf(dx, dy) > 24 && drw) { G.mode = 8; if (dy > 40 && dy > fabsf(dx)) drw_close(); } /* OUSWISFLIX: the drawer up: a swipe down over the film puts it away, nothing else */
     else if (!G.mode && hypotf(dx, dy) > 24 && !panel) {
       { extern int player_live_channel(void); if (fabsf(dx) > fabsf(dy) && player_live_channel() && player_live() && live_lineup_n() > 1) { G.mode = 30; G.lx = x; G.lt = now; return 1; } } /* a channel: sideways goes to the next or the one before */
       if (fabsf(dx) > fabsf(dy) && !can_seek()) G.mode = 8; /* (loading: a sideways slide does nothing) */
@@ -1126,7 +992,6 @@ int phone_player_finger(const SDL_Event *e) {
     if (G.mode == 4) { seek_here(sp_snap(scrubT)); G.mode = 0; keep(); return 1; } /* (lands on the picture shown, its keyframe: libVLC's fast seek goes straight there) */
     if (G.mode == 31) { tabV.drag = 0; tabV.vel = now - G.lt > 0.08 ? 0 : G.vel; G.mode = 0; if (moved) return 1; }
     if (G.mode == 32) { srcV.drag = 0; srcV.vel = now - G.lt > 0.08 ? 0 : G.vel; G.mode = 0; if (moved) return 1; }
-    if (G.mode == 33) { drwV.drag = 0; drwV.vel = now - G.lt > 0.08 ? 0 : G.vel; G.mode = 0; if (moved) return 1; }
     if (G.mode == 30) { G.mode = 0; float dx = x - G.x0, v = (float)(now - G.lt) < 0.08f && now > G.t0 ? dx / (float)(now - G.t0) : 0; if (fabsf(dx) > SB_W * 0.12f || fabsf(v) > 900) { live_zap(dx < 0 ? 1 : -1); pplat_haptic_k(HK_CLICK, 0.7f); } return 1; } /* far or fast enough: right to left the next one */
     if (G.mode == 5) { dragV->drag = 0; dragV->vel = now - G.lt > 0.08 ? 0 : G.vel; G.mode = 0; if (moved) return 1; }
     if (G.mode == 1) { seek_here(sp_snap(scrubT)); tween_to(&bubA, 0, 0.25f, EASE_CSS_EASE); G.mode = 0; keep(); return 1; }
@@ -1136,8 +1001,7 @@ int phone_player_finger(const SDL_Event *e) {
     if (locked) { lockHold = 0; return 1; }
     for (int q = 0; q < markN; q++) if (x >= markR[q].x && x < markR[q].x + markR[q].w && y >= markR[q].y && y < markR[q].y + markR[q].h) { marks_credits_tap(q); return 1; } /* (the mark at the credits) */
     for (int q = 0; q < promptN; q++) if (x >= promptR[q].x && x < promptR[q].x + promptR[q].w && y >= promptR[q].y && y < promptR[q].y + promptR[q].h) { player_prompt_go(promptN == 2 ? 1 - q : 0); pplat_haptic(); return 1; } /* (only a hold on the lock opens it) */
-    if ((ui_on() || panel || drw) && phit_at(x, y)) return 1;
-    if (drw) { drw_close(); return 1; } /* OUSWISFLIX: a tap beside the drawer puts it away */
+    if ((ui_on() || panel) && phit_at(x, y)) return 1;
     if (panel) { a_back(0, 0); return 1; } /* a tap beside the panel puts it away */
     { extern int player_failed(void); extern void player_try_next(void); if (player_failed()) { player_try_next(); return 1; } }
     /* a double tap on a side: 10 s that way (taps that follow add 10 more) */
@@ -1154,14 +1018,14 @@ void phone_player_channels(void) { if (panel != 9) { ui_show(1); a_panel(9, 0); 
 void phone_player_panel_close(void) { if (panel) a_back(0, 0); }
 void phone_player_list_top(void) { panV.pos = 0; panV.vel = 0; }
 /* Back (the phone's): a panel first, then the player */
-int phone_player_back(void) { if (locked) { lockShownAt = app_now(); return 1; } if (panel) { a_back(0, 0); return 1; } if (drw) { drw_close(); return 1; } return 0; }
+int phone_player_back(void) { if (locked) { lockShownAt = app_now(); return 1; } if (panel) { a_back(0, 0); return 1; } return 0; }
 float phone_player_close_k(void) { return closeShade; }
 /* the card's place now (for app.c: the room around it, its corners, the controls moved with it): 0 when not pulled */
 float phone_player_close_geo(float *tx, float *ty, float *sc, float *r) { *tx = cTX; *ty = cTY; *sc = cS; *r = cR; return cF; }
 int phone_player_leaving(void) { return cMode >= 3; } /* (let go far enough: on its way out) */
 int phone_player_close_dir(void) { return cDir; }
 int phone_player_closing(void) { extern int player_from_preview(void); return cF > 0.0005f && player_from_preview(); } /* (the player fades to nothing: no page drawn under it) */ /* the page under it shows while it is swiped away */
-void phone_player_reset(void) { drw = 0; tween_set(&drwA, 0); kbMuted = 0; ptrAt = -9; { void pplat_fullscreen(int on); pplat_fullscreen(1); } /* sideways from the first frame: the loading screen too, never upright first */ { extern int phPlayerLayout; void phone_relayout(void); phPlayerLayout = 1; phone_relayout(); } /* (opening sideways already: the player's rows at once) */ seekHeld = 0; tween_set(&seekDim, 0); closeShade = 0; cF = cV = cDX = cTX = cTY = cR = 0; cS = 1; cMode = 0; sentVol = -1; /* (a new film: its sound full again, whatever the last close left it at) */ video_drag(0, 0, 1); void pplat_fullscreen(int on); pplat_fullscreen(1); { void video_size_mode(const char *mode); video_size_mode(player_aspect()); } /* sideways as the player opens: its loading too (a trailer is found before it loads) */ locked = 0; panel = 0; tween_set(&panA, 0); ui_show(0); speed = 1; vBoost = 1; video_set_volume(100, 0); memset(&TD, 0, sizeof TD); openAt = app_now(); }
+void phone_player_reset(void) { kbMuted = 0; ptrAt = -9; { void pplat_fullscreen(int on); pplat_fullscreen(1); } /* sideways from the first frame: the loading screen too, never upright first */ { extern int phPlayerLayout; void phone_relayout(void); phPlayerLayout = 1; phone_relayout(); } /* (opening sideways already: the player's rows at once) */ seekHeld = 0; tween_set(&seekDim, 0); closeShade = 0; cF = cV = cDX = cTX = cTY = cR = 0; cS = 1; cMode = 0; sentVol = -1; /* (a new film: its sound full again, whatever the last close left it at) */ video_drag(0, 0, 1); void pplat_fullscreen(int on); pplat_fullscreen(1); { void video_size_mode(const char *mode); video_size_mode(player_aspect()); } /* sideways as the player opens: its loading too (a trailer is found before it loads) */ locked = 0; panel = 0; tween_set(&panA, 0); ui_show(0); speed = 1; vBoost = 1; video_set_volume(100, 0); memset(&TD, 0, sizeof TD); openAt = app_now(); }
 int phone_player_ui(void) { return !locked && uiA.to > 0.5f; }
 /* a mouse or a trackpad over the film: moved, the controls come (and stay while it rests on them), they go as ever after;
    iOS's own pointer goes with them while the film plays (phone.c asks) */
