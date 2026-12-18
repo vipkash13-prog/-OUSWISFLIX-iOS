@@ -82,5 +82,19 @@
  "Himself": "بنفسه",
  "Herself": "بنفسها",
  "Narrator": "الراوي",
- "Voice": "صوت"
+ "Voice": "صوت",
+ "Because you watched {name}": "لأنك شاهدت {name}",
+ "List for you": "قائمة لك",
+ "AI Recommendations": "مقترحات لك",
+ "Recommendations": "مقترحات",
+ "Recommended for you": "مقترحات لك",
+ "Featured": "مختارة",
+ "New": "جديد",
+ "Top": "الأفضل",
+ "Top Rated": "الأعلى تقييمًا",
+ "Trending": "الرائج",
+ "New Releases": "إصدارات جديدة",
+ "Last videos": "أحدث الحلقات",
+ "Calendar videos": "حلقات قادمة",
+ "Popular": "الأكثر شعبية"
 }

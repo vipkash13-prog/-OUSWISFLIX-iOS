@@ -269,6 +269,8 @@ void plat_post_window(SDL_Window *w) {
     class_replaceMethod(c, @selector(prefersStatusBarHidden), imp_implementationWithBlock(^BOOL(id s) { (void)s; return fullOn || islHide ? YES : NO; }), "B@:");
     class_replaceMethod(c, @selector(preferredStatusBarUpdateAnimation), imp_implementationWithBlock(^NSInteger(id s) { (void)s; return (NSInteger)UIStatusBarAnimationFade; }), "q@:"); /* (the clock and battery fade, as when the island widens) */
     class_replaceMethod(c, @selector(prefersHomeIndicatorAutoHidden), imp_implementationWithBlock(^BOOL(id s) { (void)s; return fullOn ? YES : NO; }), "B@:");
+    /* OUSWISFLIX: in the player, a swipe down from the top is the player's own (it closes it); iOS's Notification Centre waits for a second swipe */
+    class_replaceMethod(c, @selector(preferredScreenEdgesDeferringSystemGestures), imp_implementationWithBlock(^NSUInteger(id s) { (void)s; return fullOn ? (NSUInteger)UIRectEdgeTop : (NSUInteger)UIRectEdgeNone; }), "Q@:");
     class_replaceMethod(c, @selector(preferredStatusBarStyle), imp_implementationWithBlock(^NSInteger(id s) { (void)s; return (NSInteger)UIStatusBarStyleLightContent; }), "q@:");
     class_addMethod(c, @selector(sbKey:), imp_implementationWithBlock(^(id s, UIKeyCommand *kc) { (void)s; key_command(kc); }), "v@:@"); /* a hardware keyboard's shortcuts (below) */
     class_replaceMethod(c, @selector(keyCommands), imp_implementationWithBlock(^NSArray *(id s) { (void)s; return key_commands(); }), "@@:");
@@ -459,7 +461,7 @@ void pplat_fullscreen(int on) {
   @autoreleasepool {
     brightness_player(on); vol_player(on);
     { extern void ios_air_player(int on); ios_air_player(on); } /* (AirPlay devices looked for while a film is open: air_ios.m) */
-    if (no_turn()) { [gVC setNeedsStatusBarAppearanceUpdate]; if (@available(iOS 11.0, *)) [gVC setNeedsUpdateOfHomeIndicatorAutoHidden]; if (on) SDL_DisableScreenSaver(); else SDL_EnableScreenSaver(); return; } /* an iPad: no turn asked either way (it plays as it is held, in whatever window); the bars away and the screen kept on as on a phone */
+    if (no_turn()) { [gVC setNeedsStatusBarAppearanceUpdate]; if (@available(iOS 11.0, *)) { [gVC setNeedsUpdateOfHomeIndicatorAutoHidden]; [gVC setNeedsUpdateOfScreenEdgesDeferringSystemGestures]; } if (on) SDL_DisableScreenSaver(); else SDL_EnableScreenSaver(); return; } /* an iPad: no turn asked either way (it plays as it is held, in whatever window); the bars away and the screen kept on as on a phone */
     SDL_SetHint(SDL_HINT_ORIENTATIONS, on ? "LandscapeLeft LandscapeRight" : "LandscapeLeft LandscapeRight Portrait PortraitUpsideDown");
     if (@available(iOS 16.0, *)) {
       UIWindowScene *sc = gWin.windowScene;
@@ -475,7 +477,7 @@ void pplat_fullscreen(int on) {
       else { UIDeviceOrientation d = UIDevice.currentDevice.orientation; if (d == UIDeviceOrientationPortrait || d == UIDeviceOrientationUnknown || d == UIDeviceOrientationFaceUp || d == UIDeviceOrientationFaceDown) [UIDevice.currentDevice setValue:@(UIInterfaceOrientationPortrait) forKey:@"orientation"]; }
       [UIViewController attemptRotationToDeviceOrientation];
     }
-    [gVC setNeedsStatusBarAppearanceUpdate]; if (@available(iOS 11.0, *)) [gVC setNeedsUpdateOfHomeIndicatorAutoHidden];
+    [gVC setNeedsStatusBarAppearanceUpdate]; if (@available(iOS 11.0, *)) { [gVC setNeedsUpdateOfHomeIndicatorAutoHidden]; [gVC setNeedsUpdateOfScreenEdgesDeferringSystemGestures]; }
     if (on) SDL_DisableScreenSaver(); else SDL_EnableScreenSaver(); /* (the screen kept on while a film is open) */
   }
 }

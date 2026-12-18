@@ -178,6 +178,13 @@ const char *sb_addon_configure_url(const cJSON *a, char *out, size_t cap) { out[
   if (!m || !js_bool(js_obj(js_obj(a, "manifest"), "behaviorHints"), "configurable", 0)) return out; snprintf(out, cap, "%.*sconfigure", (int)(m - t), t); return out; }
 /* ---- catalogs ------------------------------------------------------------------------------ */
 static const char *type_label(const char *t) { return !strcmp(t, "movie") ? T("Movies") : !strcmp(t, "series") ? T("Series") : t; }
+/* OUSWISFLIX: an addon's catalog name in the app's language ("List for you": قائمة لك; "Because you watched X": لأنك
+   شاهدت X); a name it has no word for stays as the addon gave it */
+static const char *cat_label(const char *nm, char *out, size_t cap) {
+  static const char *const pre = "Because you watched"; size_t pl = strlen(pre);
+  if (!strncasecmp(nm, pre, pl) && (nm[pl] == ' ' || nm[pl] == ':' || !nm[pl])) { const char *r = nm + pl; while (*r == ' ' || *r == ':') r++;
+    const char *f = T("Because you watched {name}"); const char *at = strstr(f, "{name}"); if (at) { snprintf(out, cap, "%.*s%s%s", (int)(at - f), f, r, at + 6); size_t l = strlen(out); while (l && out[l - 1] == ' ') out[--l] = 0; return out; } }
+  snprintf(out, cap, "%s", T(nm)); return out; }
 static void def_url(CatalogDef *d) { snprintf(d->url, sizeof d->url, "%s%s%s.json", d->path, d->extra[0] ? "/" : "", d->extra); addon_q_add(d->url, sizeof d->url, d->q); }
 static void def_q(CatalogDef *d, const char *q) { copy_str(d->q, sizeof d->q, q); def_url(d); } /* (the addon's query after each URL: #107) */
 static void def_set(CatalogDef *d, const char *title, const char *type, const char *path, const char *extra, int skip, const char *key) {
@@ -194,7 +201,7 @@ static int board_defs(CatalogDef *out, int max, int from) {
       const char *ctype = js_str(cat, "type", NULL), *cid = js_str(cat, "id", NULL); char ex[200];
       if (ctype && cid && *ctype && *cid && addon_cat_default_extra(cat, ex, sizeof ex) == 0 && seen++ >= from && n < max) {
         CatalogDef *d = &out[n++]; const char *nm = js_str(cat, "name", ""); char title[96], key[48], path[SB_ADDON_REQ], te[96], ie[300];
-        snprintf(title, sizeof title, "%s%s%s", nm, *nm ? " · " : "", type_label(ctype)); { const char *aid = js_str(js_obj(ad, "manifest"), "id", NULL); unsigned long long h = 1469598103934665603ull; const char *parts[3] = { aid ? aid : base, ctype, cid }; /* (stable: an addon installed or removed elsewhere in the list changes no other catalog's key) */
+        char cl[96]; cat_label(nm, cl, sizeof cl); snprintf(title, sizeof title, "%s%s%s", cl, *nm ? " · " : "", type_label(ctype)); { const char *aid = js_str(js_obj(ad, "manifest"), "id", NULL); unsigned long long h = 1469598103934665603ull; const char *parts[3] = { aid ? aid : base, ctype, cid }; /* (stable: an addon installed or removed elsewhere in the list changes no other catalog's key) */
           for (int q = 0; q < 3; q++) { for (const char *c = parts[q]; *c; c++) h = (h ^ (unsigned char)*c) * 1099511628211ull; h = (h ^ 0x1f) * 1099511628211ull; }
           snprintf(key, sizeof key, "h%016llx", h); }
         addon_urlenc(ctype, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
@@ -286,7 +293,7 @@ int sb_disc_defs_f(CatalogDef *out, int max, const char *type, const char *genre
     if (cats) cJSON_ArrayForEach(cat, cats) { const char *ct = js_str(cat, "type", ""), *cid = js_str(cat, "id", ""); const cJSON *opts = NULL;
       if (n < max && *cid && type_ok(ct, type) && addon_cat_extra(cat, "genre", NULL, &opts, NULL) && opts && has_opt(opts, genre) && addon_cat_accepts(cat, G, 1)) {
         char ex[200] = "", title[96], key[48], path[SB_ADDON_REQ], te[96], ie[300]; const char *nm = js_str(cat, "name", ""); addon_extra_add(ex, sizeof ex, "genre", genre);
-        snprintf(title, sizeof title, "%s%s%s", nm, *nm ? " · " : "", type_label(ct)); snprintf(key, sizeof key, "f%d_%d", ai, ci);
+        char cl[96]; cat_label(nm, cl, sizeof cl); snprintf(title, sizeof title, "%s%s%s", cl, *nm ? " · " : "", type_label(ct)); snprintf(key, sizeof key, "f%d_%d", ai, ci);
         addon_urlenc(ct, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
         def_set(&out[n], title, ct, path, ex, addon_cat_extra(cat, "skip", NULL, NULL, NULL), key); def_q(&out[n], aq); n++; }
       ci++; }

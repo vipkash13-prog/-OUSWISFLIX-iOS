@@ -132,8 +132,10 @@ static void *season_worker(void *arg) {
 /* one title from TMDB: v in the helper's form, or NULL with the reason in *err (*none: TMDB does not know it) */
 static cJSON *fetch(const Job *j, int *err, int *none) {
   char p[256]; int st = 0; *err = E_OK; *none = 0;
-  snprintf(p, sizeof p, "/find/%s?external_source=imdb_id", j->id);
-  cJSON *f = tmdb_get(p, j->key, &st);
+  if (!strncmp(j->id, "tm", 2) && (j->id[2] == 'm' || j->id[2] == 't')) { int tid0 = atoi(j->id + 3); if (tid0 <= 0) { *none = 1; return NULL; } /* OUSWISFLIX: a TMDB id: no need to look it up */
+    snprintf(p, sizeof p, "{\"%s_results\":[{\"id\":%d}]}", j->id[2] == 't' ? "tv" : "movie", tid0); }
+  else snprintf(p, sizeof p, "/find/%s?external_source=imdb_id", j->id);
+  cJSON *f = p[0] == '{' ? cJSON_Parse(p) : tmdb_get(p, j->key, &st);
   if (st == 401) { cJSON_Delete(f); *err = E_BADKEY; return NULL; }
   if (!f) { *err = E_NET; return NULL; }
   const cJSON *mv = cJSON_GetArrayItem(js_arr(f, "movie_results"), 0), *tv = cJSON_GetArrayItem(js_arr(f, "tv_results"), 0);
@@ -273,6 +275,10 @@ static void to_front(const char *id) { /* still waiting in the queue: ahead of t
   pthread_mutex_unlock(&mu);
 }
 static int is_imdb(const char *id) { if (!id || strncmp(id, "tt", 2)) return 0; size_t n = 0; for (const char *p = id + 2; *p; p++, n++) if (*p < '0' || *p > '9') return 0; return n >= 5 && n <= 10; }
+/* OUSWISFLIX: an addon's TMDB id ("tmdb:603") too, so its titles come in the app's language as IMDb's do; kept as
+   "tmm603" or "tmt603" (a film and a series may share a number) */
+static int is_tmdb(const char *id) { if (!id || strncmp(id, "tmdb:", 5)) return 0; size_t n = 0; for (const char *p = id + 5; *p; p++, n++) if (*p < '0' || *p > '9') return 0; return n >= 1 && n <= 9; }
+static const char *canon(const char *type, const char *id, char *buf) { if (!is_tmdb(id)) return id; snprintf(buf, 16, "tm%c%s", type && !strcmp(type, "series") ? 't' : 'm', id + 5); return buf; }
 
 void tmdb_init(void) {
   if (inited) return; inited = 1;
@@ -293,9 +299,9 @@ int tmdb_call(const char *path, char *url, size_t ucap, char *hdr, size_t hcap) 
 void tmdb_key_clear(void) { remove(keyPath); snprintf(key, sizeof key, "%s", builtin); resetReq = 1; }
 int tmdb_builtin(void) { if (!inited) tmdb_init(); return builtin[0] != 0; }
 unsigned tmdb_generation(void) { drain(); return gen; }
-int tmdb_wanted(const char *id) { drain(); return key[0] && strcmp(i18n_lang(), "en") && is_imdb(id); }
+int tmdb_wanted(const char *id) { drain(); return key[0] && strcmp(i18n_lang(), "en") && (is_imdb(id) || is_tmdb(id)); }
 static Ent *ask(const char *type, const char *id, int light) {
-  if (!tmdb_wanted(id)) return NULL;
+  if (!tmdb_wanted(id)) return NULL; char cb[16]; id = canon(type, id, cb);
   Ent *e = find(id, 1); if (!e) return NULL;
   e->lastUse = app_frame();
   int full = !light && !strcmp(type, "series");
@@ -311,7 +317,7 @@ int tmdb_state(const char *type, const char *id, int light) {
   return e->v ? TMDB_READY : TMDB_NONE;
 }
 const TmdbLoc *tmdb_loc(const char *type, const char *id, int light) { Ent *e = ask(type, id, light); return e && e->v ? &e->v->pub : NULL; }
-void tmdb_first(const char *type, const char *id, int light) { if (ask(type, id, light)) to_front(id); }
+void tmdb_first(const char *type, const char *id, int light) { char cb[16]; if (ask(type, id, light)) to_front(canon(type, id, cb)); }
 int tmdb_wait(TmdbWait *w, const char *type, const char *id, int light, float maxSec) {
   if (strcmp(w->id, id) || w->light != light) { snprintf(w->id, sizeof w->id, "%s", id); w->light = light; w->at = app_now(); tmdb_first(type, id, light); }
   if (tmdb_state(type, id, light) != TMDB_PENDING) return 1;

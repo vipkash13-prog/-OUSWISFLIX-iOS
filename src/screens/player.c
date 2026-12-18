@@ -99,6 +99,19 @@ static void ox_lang_words(char *s, size_t cap) {
       while ((p = strstr(p, w))) { int b0 = p == s || !isalnum((unsigned char)p[-1]), b1 = !isalnum((unsigned char)p[wl]); if (!b0 || !b1) { p += wl; continue; }
         size_t al = strlen(ar), rest = strlen(p + wl); if ((size_t)(p - s) + al + rest + 1 > cap) return; memmove(p + al, p + wl, rest + 1); memcpy(p, ar, al); p += al; } } } }
 #define lang_match subs_lang_match
+/* OUSWISFLIX: under a sound track's language, its own name only when it says something else: the player's name
+   "Italiano - [Italian]" loses its bracketed language, and a name that is only the language again ("English",
+   "ENG", "Track 2") is left out */
+static void aud_orig(const char *name, const char *lang, const char *lb, char *out, size_t cap) {
+  char b[160]; snprintf(b, sizeof b, "%s", name ? name : ""); char *p;
+  while ((p = strchr(b, '['))) { char *q = strchr(p, ']'); if (!q) { *p = 0; break; } memmove(p, q + 1, strlen(q + 1) + 1); }
+  for (;;) { size_t l = strlen(b); while (l && (b[l - 1] == ' ' || b[l - 1] == '-' || b[l - 1] == '_' || b[l - 1] == ':' || b[l - 1] == '|')) b[--l] = 0;
+    char *h = b; while (*h == ' ' || *h == '-' || *h == '_' || *h == ':' || *h == '|') h++; if (h != b) { memmove(b, h, strlen(h) + 1); continue; } break; }
+  out[0] = 0; if (!b[0]) return;
+  const char *en = subs_lang_name(lang); if ((en && !strcasecmp(b, en)) || (lang && *lang && !strcasecmp(b, lang)) || !strcmp(b, lb)) return;
+  if (!strncasecmp(b, "Track", 5) || !strncasecmp(b, "Audio", 5)) return;
+  char w[160]; snprintf(w, sizeof w, "%s", b); ox_lang_words(w, sizeof w); if (!strcmp(w, lb)) return; /* ("English" once in the app's words: the same as the name over it) */
+  snprintf(out, cap, "%s", b); }
 
 /* ---- motion: the page's CSS transitions (duration, cubic-bezier, delay), retargeted from where they are ---- */
 static const float C_EASE[4] = { .25f, .1f, .25f, 1 }, C_OUT[4] = { .2f, .8f, .2f, 1 }, C_SEEK[4] = { .23f, 1, .32f, 1 }, C_TRIN[4] = { .2f, .9f, .25f, 1 },
@@ -1975,7 +1988,7 @@ static void tray_data(void) {
     /* the language is the name; the format (AC3 5.1, EAC3 Atmos...) the line under it */
     for (int i = 0; i < n; i++) { TItem *x = add_item(P.tray.row, &P.tray.n, MAXROW, 4); const char *ln = lang_name(ts[i].lang);
       if (*ln) snprintf(x->lb, 200, "%s", ln); else if (ts[i].lang[0]) snprintf(x->lb, 200, "%s", ts[i].lang); else { char k[8]; snprintf(k, sizeof k, "%d", i + 1); snprintf(x->lb, 200, "%s %s", T("Audio"), k); }
-      if (ts[i].name[0] && strcmp(ts[i].name, x->lb)) snprintf(x->sub, 120, "%s", ts[i].name); x->i = ts[i].idx; x->on = ts[i].idx == sel; }
+      aud_orig(ts[i].name, ts[i].lang, x->lb, x->sub, 120); x->i = ts[i].idx; x->on = ts[i].idx == sel; } /* OUSWISFLIX: the language in Arabic, its own name under it only when different */
     if (!n) { TItem *x = add_item(P.tray.row, &P.tray.n, MAXROW, 0); snprintf(x->lb, 200, "%s", T("None")); }
   } else if (t.kind == 6) { snprintf(P.tray.title, 300, "%s", T("Channels")); /* the line-up: a card each, the one playing marked */
     for (int i = 0; i < live_lineup_n() && P.tray.n < MAXROW; i++) { const LiveCh *c = live_lineup_item(i); TItem *x = add_item(P.tray.row, &P.tray.n, MAXROW, 2);
