@@ -20,6 +20,8 @@ shoot() { # name seconds script shots
   ( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=393x852 SB_DENSITY=2 SB_INSETS=118,68 SB_ALARM="$secs" \
       SB_SCRIPT="$script" SB_SHOTS="$shots" ./build/phone-mac/stremioorigin-phone > "$OUT/$name.log" 2>&1 ) || true
   echo "== $name: $(ls "$OUT" | grep -c png) pictures so far"; }
-# Home: its top, then scrolled to its rows
-shoot home 40 "1500:mwheel 360 900 0 -6" "1200:$OUT/1-home.png,1800:$OUT/2-home-rows.png"
+# (the build machine draws without a graphics card: about 3 frames a second, so the frames below are ~0.33 s each;
+#  the pictures come from the network by the clock, so they are in long before frame 90)
+# Home: its top, scrolled to its rows, back up; a tap on its big card: the title's page, then scrolled
+shoot home 170 "95:mwheel 360 900 0 -6,128:mwheel 360 900 0 14,150:mclick 360 600,190:mwheel 360 900 0 -6" "90:$OUT/1-home.png,125:$OUT/2-home-rows.png,185:$OUT/3-title.png,220:$OUT/4-title-down.png"
 ls -l "$OUT"
