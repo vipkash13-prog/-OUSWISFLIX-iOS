@@ -145,13 +145,13 @@ static void st_draw(float a) { ph_fly_ready(&S.it);
   stFresh = 0;
   if (!shown) { if (!S.done) { ry = top + 380; } else { text_draw_wrapped(T("Nothing from this addon."), PAD + 8, top + 30, cw, 3, F_BODY, 500, TXT2, 0, ALIGN_START, 34);
       /* OUSWISFLIX: why, and the very id it was asked for (the owner compares it with the original app's) */
-      int st = 0; unsigned ms = 0; if (S.only >= 0 && S.only < S.na && sb_stream_last(S.addons[S.only], S.vid, &st, &ms)) { char why[200], n[16];
+      int st = 0; unsigned ms = 0; char why[200], n[16]; why[0] = 0; if (S.only >= 0 && S.only < S.na && sb_stream_last(S.addons[S.only], S.vid, &st, &ms)) {
         if (st >= 200 && st < 300) snprintf(why, sizeof why, "%s", T("The addon answered with no links for this id."));
         else if (st > 0) { snprintf(n, sizeof n, "%d", st); snprintf(why, sizeof why, "%s", T1("The addon refused (the server answered {n}).", "n", n)); }
         else if (st == -2) snprintf(why, sizeof why, "%s", T("The addon's answer could not be read."));
         else { snprintf(n, sizeof n, "%u", (ms + 500) / 1000); snprintf(why, sizeof why, "%s", T1("No answer from the addon ({n} s).", "n", n)); }
-        text_draw_wrapped(why, PAD + 8, top + 84, cw, 3, F_SMALL, 500, TXT2, 0, ALIGN_START, 30);
-        char idl[260]; snprintf(idl, sizeof idl, "%s  \xe2\x80\x8e%s", T("Asked for:"), S.vid); text_draw_wrapped(idl, PAD + 8, top + 130, cw, 2, F_SMALL, 500, WHITE_A(150), 0, ALIGN_START, 30); } } }
+        } if (why[0]) text_draw_wrapped(why, PAD + 8, top + 84, cw, 3, F_SMALL, 500, TXT2, 0, ALIGN_START, 30);
+      { char idl[260]; snprintf(idl, sizeof idl, "%s  \xe2\x80\x8e%s", T("Asked for:"), S.vid); text_draw_wrapped(idl, PAD + 8, why[0] ? top + 130 : top + 84, cw, 2, F_SMALL, 500, WHITE_A(150), 0, ALIGN_START, 30); } } }
   gfx_opacity_pop(); gfx_offset_pop(); S.v.max = ry + S.v.pos - bot + 20; gfx_clip_pop();
   /* the held card's menu: over the list, on the bar's liquid glass */
   { static Tween pA; static int last = -1; if (stPop >= 0) last = stPop; tween_to(&pA, stPop >= 0 ? 1 : 0, stPop >= 0 ? 0.24f : 0.16f, EASE_WEB); tween_tick(&pA, phDt);
