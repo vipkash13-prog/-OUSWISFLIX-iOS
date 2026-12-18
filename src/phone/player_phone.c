@@ -687,7 +687,7 @@ static void marks_credits_draw(float osd) {
    the bar at the start; the buttons (next episode, sound and subtitles, speed, size) over it at the end. A channel, a
    live broadcast or a trailer keeps the layout it had ---- */
 static void seek_here(double t);
-extern const char *player_title_type(void); extern const char *player_title_id(void); extern void player_facts(char *out, size_t cap); extern int player_specs(const char **t, const char **icon, int *bold, int max); extern const char *player_backdrop(void);
+extern const char *player_title_type(void); extern const char *player_title_id(void); extern void player_facts(char *out, size_t cap); extern int player_specs(const char **t, const char **icon, int *bold, int max); extern const char *player_backdrop(void); extern const char *player_title_imdb(void); extern int player_people(const char **names, int *kinds, int max);
 static float DRH(void) { return DRH_; }
 static float drwTop0(void) { return SB_H - DRH() - 24 - PM(); }
 static void drw_rows(float *rx0, float *rx1) { float ph_safe_side(int right); float sl = ph_safe_side(0), sr = ph_safe_side(1); *rx0 = fmaxf(40 + PM(), sl + 16); *rx1 = SB_W - fmaxf(40 + PM(), sr + 16); }
@@ -745,7 +745,11 @@ static void drw_draw(void) {
         phit(bx, by - 6, w, h + 12, F[i], 0, 0); sx += w + 14; } }
     s = rw; }
   else if (k == 2) { /* the cast: round photos, the name, the part */
-    const Credit *c = NULL; int n = credits_get(player_title_type(), player_title_id(), &c);
+    const Credit *c = NULL; int n = credits_get(player_title_type(), player_title_imdb(), &c);
+    if (n == 0) { /* (TMDB has none, or the title isn't known there: the details' own names, without photos) */
+      static Credit own[24]; const char *nm[24]; int kd[24]; int m = player_people(nm, kd, 24);
+      for (int i = 0; i < m; i++) { memset(&own[i], 0, sizeof own[i]); snprintf(own[i].name, sizeof own[i].name, "%s", nm[i]); own[i].kind = kd[i] == 1 ? CRED_DIRECTOR : kd[i] == 2 ? CRED_WRITER : CRED_CAST; }
+      c = own; n = m; }
     if (n < 0) spinner(rtl ? rx1 - 60 : rx0 + 60, cy + 90, 20);
     else if (n == 0) text_draw(T("None found"), SX(rx0, rw), cy + 60, 25, 600, WHITE_A(170), 0, rw, ALIGN_START);
     for (int i = 0; i < n && i < 40; i++) { float w = 176, d = 150, x = RX(s, w); s += w + 18; if (x + w < 0 || x > SB_W) continue;

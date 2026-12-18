@@ -4330,6 +4330,17 @@ int  player_live(void);
 const char *player_name(void) { return P.name; }
 /* OUSWISFLIX: what the phone player's Description tab shows: the summary (the episode's own when it has one), the poster,
    the year and the genre (in the app's language) */
+/* OUSWISFLIX: the title's IMDb id for TMDB (the details' own imdb_id when its id is another catalog's) and, when TMDB has
+   no people for it, the details' own names (director, writers, cast; or their links), for the player's cast row */
+const char *player_title_imdb(void) { static char b[24]; extern const char *trailer_imdb_id(const cJSON *meta, const char *id, char *out, size_t cap); return trailer_imdb_id(P.meta, P.id, b, sizeof b); }
+int player_people(const char **names, int *kinds, int max) {
+  static char nm[24][128]; int n = 0; if (!P.meta || P.isTrailer) return 0; if (max > 24) max = 24;
+  static const char *keys[3] = { "director", "writer", "cast" }; static const char *cats[3] = { "Directors", "Writers", "Cast" }; int lim[3] = { 2, 2, 20 };
+  for (int k = 0; k < 3; k++) { const cJSON *x = cJSON_GetObjectItem(P.meta, keys[k]), *e; int c = 0;
+    if (cJSON_IsArray(x)) { cJSON_ArrayForEach(e, x) { if (c >= lim[k] || n >= max) break; if (cJSON_IsString(e) && e->valuestring[0]) { snprintf(nm[n], sizeof nm[n], "%s", e->valuestring); kinds[n] = k == 0 ? 1 : k == 1 ? 2 : 0; names[n] = nm[n]; n++; c++; } } }
+    else if (cJSON_IsString(x)) { char buf[512]; snprintf(buf, sizeof buf, "%s", x->valuestring); char *sv; for (char *t = strtok_r(buf, ",", &sv); t && c < lim[k] && n < max; t = strtok_r(NULL, ",", &sv)) { while (*t == ' ') t++; if (!*t) continue; snprintf(nm[n], sizeof nm[n], "%s", t); kinds[n] = k == 0 ? 1 : k == 1 ? 2 : 0; names[n] = nm[n]; n++; c++; } } }
+  if (!n) for (int k = 0; k < 3; k++) { const cJSON *l; int c = 0; cJSON_ArrayForEach(l, js_arr(P.meta, "links")) { if (c >= lim[k] || n >= max) break; const char *cat = js_str(l, "category", ""); if (strcasecmp(cat, cats[k]) && !(k < 2 && !strncasecmp(cat, cats[k], strlen(cats[k]) - 1))) continue; const char *s = js_str(l, "name", ""); if (*s) { snprintf(nm[n], sizeof nm[n], "%s", s); kinds[n] = k == 0 ? 1 : k == 1 ? 2 : 0; names[n] = nm[n]; n++; c++; } } }
+  return n; }
 void player_about(const char **desc, const char **poster, const char **year, const char **genre) {
   *desc = ""; *poster = P.poster; *year = P.isTrailer ? "" : P.year; *genre = P.isTrailer || !P.genre[0] ? "" : T(P.genre);
   if (P.isTrailer || !P.meta) return;
