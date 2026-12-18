@@ -560,12 +560,12 @@ static float q_list(float y, float top, float bot) {
   return y; }
 static void q_draw(void) {
   if (ph_tablet()) { q_draw_tab(); return; }
-  float fieldY = SB_H - (KB_H > INS_B ? KB_H : INS_B) - 18 - 88, top = INS_T + 88; /* the field rides on the keyboard */
-  ph_drag(0, top, SB_W, fieldY - top, &Q.v, 1); scroll_tick(&Q.v);
+  float fieldY = INS_T + 10, top = fieldY + 88 + 18, bot = SB_H - (KB_H > INS_B ? KB_H : INS_B) - 10; /* OUSWISFLIX: the field at the top, as Apple's TV app */
+  ph_drag(0, top, SB_W, bot - top, &Q.v, 1); scroll_tick(&Q.v);
   float y = top + 10 - Q.v.pos;
   /* the rows of one kind together (every collections row next to each other, then films, series...: in the order each kind first came), each with a heading:
      the catalog's name, or, when it has no words, its kind */
-  if (Q.q[0] && !(qLink[0] && !qLinkHint)) y = q_list(y, top, fieldY); /* OUSWISFLIX: Apple's TV app's list */
+  if (Q.q[0] && !(qLink[0] && !qLinkHint)) y = q_list(y, top, bot); /* OUSWISFLIX: Apple's TV app's list */
   else if (0) { int ord[MAXQ], no = 0, used[MAXQ] = { 0 }; for (int i = 0; i < Q.nd; i++) if (!used[i]) for (int j = i; j < Q.nd; j++) if (!used[j] && !strcmp(Q.defs[j].type, Q.defs[i].type)) { used[j] = 1; ord[no++] = j; }
     for (int o = 0; o < no; o++) { int i = ord[o]; if (Q.res[i].n <= 0) continue; char t[200]; snprintf(t, sizeof t, "%s", Q.defs[i].title); int words = 0; for (char *c = t; *c; c++) if (*c != ' ' && *c != '.' && (unsigned char)*c != 0xc2 && (unsigned char)*c != 0xb7 && *c != '-') { words = 1; break; }
       if (!words) { const char *ty = Q.defs[i].type; snprintf(t, sizeof t, "%s", !strcmp(ty, "collection") ? T("Collections") : !strcmp(ty, "movie") ? T("Movies") : !strcmp(ty, "series") ? T("Series") : !strcmp(ty, "tv") || !strcmp(ty, "channel") ? T("Channels") : ty); if (t[0] >= 'a' && t[0] <= 'z') t[0] -= 32; }
@@ -575,17 +575,17 @@ static void q_draw(void) {
   if (qLink[0] && !qLinkHint) y += link_card(PAD, y + 10, SB_W - 2 * PAD);
   else if (!Q.q[0]) y += qg_tiles(y + 6); /* OUSWISFLIX: the kinds as coloured tiles */
   else if (Q.asked && Q.got >= Q.nd) { int any = 0; /* (none asked at all: said too, never a blank page) */ for (int i = 0; i < Q.nd; i++) any += Q.res[i].n; if (!any) text_draw(T("None found"), PAD, y + 10, F_BODY, 500, TXT2, 0, 0, ALIGN_START); }
-  Q.v.max = y + Q.v.pos - fieldY + 40;
-  { float th = INS_T + 88; gfx_rect(0, 0, SB_W, th, col_alpha(PAGE | 0xff000000u, 0.6f)); text_draw(T("Search"), PAD, INS_T + 44 - text_line_height(F_H2) / 2.0f, F_H2, 800, TXT, -0.3f, 0, ALIGN_START); }
+  Q.v.max = y + Q.v.pos - bot + 40; if (Q.v.max < 0) Q.v.max = 0;
+  gfx_rect(0, 0, SB_W, top - 6, PAGE | 0xff000000u); gfx_rrect_v(0, top - 6, SB_W, 24, 0, PAGE | 0xff000000u, col_alpha(PAGE | 0xff000000u, 0)); /* (what scrolls up goes under the field) */
   if (Q.editing && KB_H > 0) hit_act(0, 0, SB_W, SB_H, close_act, 0, 0); /* typing: a tap anywhere else puts the keyboard away and goes back to the page */
   /* the bottom: the page fades under it, suggestions rise above the field, nearest the thumb first */
-  gfx_rrect_v(0, fieldY - 100, SB_W, SB_H - fieldY + 100, 0, col_alpha(PAGE | 0xff000000u, 0), col_alpha(PAGE | 0xff000000u, 0.95f));
-  if (Q.q[0] && Q.nsug && Q.editing) { float rh = 76, sh = Q.nsug * rh + 16, sy = fieldY - 16 - sh;
+  gfx_rrect_v(0, bot - 60, SB_W, SB_H - bot + 60, 0, col_alpha(PAGE | 0xff000000u, 0), col_alpha(PAGE | 0xff000000u, 0.95f));
+  if (Q.q[0] && Q.nsug && Q.editing) { float rh = 76, sh = Q.nsug * rh + 16, sy = fieldY + 88 + 12; /* (under the field now) */
     gfx_shadow(PAD - 8, sy, SB_W - 2 * PAD + 16, sh, 26, 30, BLACK_A(130)); glass_rrect(PAD - 8, sy, SB_W - 2 * PAD + 16, sh, 26, RGBA(30, 27, 40, 245), 0.16f, 0.02f, 0.6f); hit_shield(PAD - 8, sy, SB_W - 2 * PAD + 16, sh);
-    for (int i = 0; i < Q.nsug; i++) { float ry = sy + 8 + (Q.nsug - 1 - i) * rh; if (ph_pressed(PAD, ry, SB_W - 2 * PAD, rh)) gfx_rrect(PAD, ry, SB_W - 2 * PAD, rh, 18, WHITE_A(16));
+    for (int i = 0; i < Q.nsug; i++) { float ry = sy + 8 + i * rh; if (ph_pressed(PAD, ry, SB_W - 2 * PAD, rh)) gfx_rrect(PAD, ry, SB_W - 2 * PAD, rh, 18, WHITE_A(16));
       icon_draw("ph_search", PAD + 16, ry + 20, 36, WHITE_A(110)); text_draw(Q.sug[i], PAD + 68, ry + rh / 2 - text_line_height(F_BODY) / 2.0f, F_BODY, 500, TXT, 0, SB_W - 2 * PAD - 84, ALIGN_START); hit_act(PAD, ry, SB_W - 2 * PAD, rh, sug_act, i, 0); } }
   float r = 44, cy = fieldY + 44; int pr = ph_pressed(18, fieldY, 2 * r, 2 * r); gfx_shadow(18, fieldY + 6, 2 * r, 2 * r, r, 22, BLACK_A(120)); glass_rrect(18, fieldY, 2 * r, 2 * r, r, pr ? RGBA(60, 56, 74, 240) : RGBA(34, 31, 44, 236), 0.2f, 0.02f, 0.6f);
-  icon_draw("ph_back", 18 + r - 22, cy - 22, 44, WHITE_A(240)); hit_act(18, fieldY, 2 * r, 2 * r, close_act, 0, 0);
+  icon_draw("ph_x", 18 + r - 22, cy - 22, 44, WHITE_A(240)); hit_act(18, fieldY, 2 * r, 2 * r, close_act, 0, 0); /* (OUSWISFLIX: close, as Apple's TV app) */
   float fx = 18 + 2 * r + 12, fw = SB_W - 18 - fx - (2 * r + 12); gfx_shadow(fx, fieldY + 6, fw, 88, 44, 22, BLACK_A(120));
   glass_rrect(fx, fieldY, fw, 88, 44, RGBA(34, 31, 44, 240), 0.2f, 0.02f, 0.6f); if (Q.editing) gfx_ring(fx, fieldY, fw, 88, 44, 2, col_alpha(ACC2, 0.8f));
   icon_draw("ph_search", fx + 22, cy - 20, 40, WHITE_A(150));

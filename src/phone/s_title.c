@@ -133,6 +133,7 @@ static void resume_act(int a, int b) { (void)a; (void)b; if (hold_ended()) retur
   ph_streams_show(&it, ci.vid, nm[0] ? nm : NULL); } /* no stream kept: its streams, for the same film or episode */
 /* Download: as Play (the best fit when on, else the streams), the film or the episode it is at */
 /* Download held: its streams, to choose the one to download (as Play held: the streams to play) */
+static void src_list_act(int a, int b) { (void)a; (void)b; if (!D.gotMeta) return; open_streams_for_play(); } /* OUSWISFLIX: the sources' list (the episode it would play) */
 static void dl_streams(void) { if (!D.gotMeta) return; if (!is_series()) { ph_streams_download(&D.it, D.it.id, NULL); return; } int k = place_k(); if (k >= 0) { char nm[300]; ep_name(k, nm, sizeof nm); ph_streams_download(&D.it, D.eps[k].id, nm); } }
 static void dl_act(int a, int b) { (void)a; (void)b; if (!D.gotMeta || hold_ended()) return; if (!is_series()) { ph_download(&D.it, D.it.id, NULL); return; }
   { int k = place_k(); ph_episodes_download(&D.it, k >= 0 ? D.eps[k].id : NULL); return; } /* a series: pick its seasons and episodes */
@@ -446,14 +447,6 @@ static void draw(void) { ph_fly_ready(&D.it); title_loc();
   { static Tween da; static unsigned g; if (g != D.gen) { g = D.gen; tween_set(&da, 0); } tween_to(&da, D.it.description[0] ? 1 : 0, 0.4f, EASE_CSS_EASE); tween_tick(&da, phDt);
     float gk = ph_tk(), dl = 34 * gk, dw = wide ? SB_W * 0.46f : ph_tablet() ? fminf(SB_W - 2 * PAD, 1100 * gk) : SB_W - 2 * PAD; /* (a tablet upright: a readable width, its words grown as its cards) */ int fb = (int)(F_BODY * gk + 0.5f), nb = wide ? (ph_tabw() ? 3 : 2) : !ph_tablet() ? 3 : 4, n = nb; /* (OUSWISFLIX: a phone: three lines, then More) */ /* (a phone sideways: two lines, a tap opens the rest) */ if (D.it.description[0]) { int full = text_wrap_count(D.it.description, dw, 40, fb, 400, 0); gfx_opacity_push(da.v); n = text_draw_wrapped(D.it.description, PAD, y, dw, D.descOpen ? 40 : nb, fb, 400, WHITE_A(210), 0, ALIGN_START, dl); gfx_opacity_pop(); if (full > nb) { hit_act(PAD, y, dw, n * dl, desc_act, 0, 0); if (!D.descOpen && !ph_tablet() && !wide) { gfx_opacity_push(da.v); text_draw(T("More"), PAD, y + n * dl + 2, fb - 2, 800, WHITE_A(240), 0, dw, ALIGN_START); gfx_opacity_pop(); hit_act(PAD, y + n * dl, 200, dl + 6, desc_act, 0, 0); n++; } } if (!D.descOpen && n < nb) n = nb; }
     y += n * dl + 18; } /* (four lines' room from the start: the story fades into it) */
-  if (!D.gotMeta) { for (int i = 0; i < 4; i++) ph_circle(PAD + i * 136 + 60, y + 60, 60); y += 170 + 20; } /* (their room while the details come) */
-  else if (D.ncast) { /* the people: faces that slide sideways */
-    int roles = 0; for (int i = 0; i < D.ncast; i++) if (D.role[i][0]) roles = 1; float g = ph_tk(), fw = 120 * g, fh = (roles ? 198 : 170) - 120 + fw, gap = 16 * g; /* (a tablet upright: faces grown as its rows) */ D.fv.max = D.ncast * (fw + gap) - gap + 2 * PAD - SB_W; scroll_tick(&D.fv); ph_drag(0, y, SB_W, fh, &D.fv, 0);
-    for (int i = 0; i < D.ncast; i++) { float x = PAD + i * (fw + gap) - D.fv.pos; if (x > SB_W || x + fw < 0) continue;
-      GLuint ft = D.face[i][0] ? img_get_shaped(D.face[i], (int)fw, (int)fw, fw / 2, 2) : 0; if (!ft || !ph_picture(ft, x, y, fw, fw, fw / 2, WHITE_A(255))) { if (D.face[i][0] || D.faceGot < D.ncast) ph_circle(x + fw / 2, y + fw / 2, fw / 2); else { gfx_circle(x + fw / 2, y + fw / 2, fw / 2, SURF2); icon_draw("ph_user", x + fw / 2 - 26, y + fw / 2 - 26, 52, WHITE_A(90)); } }
-      { int nl = text_draw_wrapped(D.cast[i], x + fw / 2, y + fw + 10, fw + 10, 2, F_TINY, 600, WHITE_A(200), 0, ALIGN_CENTER, 22); if (D.role[i][0]) text_draw(D.role[i], x + fw / 2, y + fw + 12 + (nl > 1 ? 2 : 1) * 22, F_TINY - 2, 500, TXT3, 0, fw + 10, ALIGN_CENTER); } /* the part they play, faint, one line */
-      { float pk = press_hv(x, y, fw, fh); if (pk > 0) gfx_circle(x + fw / 2, y + fw / 2, fw / 2, WHITE_A((int)(40 * pk))); } hit_act(x, y, fw, fh, face_act, i, 0); }
-    y += fh + 20; }
   if (is_series()) {
     { float ew = text_width(T("Episodes"), FHEAD, 800, -0.3f); text_draw(T("Episodes"), PAD, y, FHEAD, 800, TXT, -0.3f, 0, ALIGN_START); float hw = SB_W - 2 * PAD - ew - 24; /* the hint beside the heading, on two lines when it needs them */
       if (best_on()) { const char *hl = T("Hold an episode to choose its stream"); float lh = text_line_height(F_TINY); int nl = text_wrap_count(hl, hw, 2, F_TINY, 600, 0); text_draw_wrapped(hl, SB_W - PAD, y + (nl > 1 ? 2 : 14), hw, 2, F_TINY, 600, TXT3, 0, ALIGN_END, lh); } } y += 60;
@@ -476,6 +469,21 @@ static void draw(void) { ph_fly_ready(&D.it); title_loc();
     else for (int k = se->first; k < se->first + se->n; k++) y += ep_draw(k, PAD, y, 0, 0);
     gfx_offset_pop(); gfx_opacity_pop();
   }
+  if (D.gotMeta) { /* OUSWISFLIX: as Apple's TV app: the sources, then the people, under the episodes */
+    text_draw(T("Sources"), PAD, y, FHEAD, 800, TXT, -0.3f, 0, ALIGN_START); y += 60;
+    { float bw = SB_W - 2 * PAD, bh = 78, pk = press_k(PAD, y, bw, bh); gfx_scale_push(1 - 0.03f * pk, 1 - 0.03f * pk, PAD + bw / 2, y + bh / 2); gfx_rrect(PAD, y, bw, bh, bh / 2, WHITE_A(pk > 0 ? 60 : 36)); gfx_ring(PAD, y, bw, bh, bh / 2, 1.2f, WHITE_A(40));
+      char lb[200]; int k = is_series() ? place_k() : -1; if (k >= 0) snprintf(lb, sizeof lb, "%s  \xc2\xb7  S%d E%d", T("Choose a source"), D.eps[k].sn, D.eps[k].ep); else snprintf(lb, sizeof lb, "%s", T("Choose a source"));
+      float tw = text_width(lb, F_BODY - 1, 700, 0), gx = PAD + bw / 2 - (40 + 14 + tw) / 2; icon_draw("p_src", gx, y + bh / 2 - 20, 40, WHITE_A(240)); text_draw(lb, gx + 54, y + bh / 2 - text_line_height(F_BODY - 1) / 2.0f, F_BODY - 1, 700, WHITE_A(240), 0, bw - 80, ALIGN_LEFT);
+      gfx_scale_pop(); hit_act(PAD, y, bw, bh, src_list_act, 0, 0); y += bh + 34; }
+    if (D.ncast) { text_draw(T("Cast"), PAD, y, FHEAD, 800, TXT, -0.3f, 0, ALIGN_START); y += 60; } }
+  if (!D.gotMeta) { for (int i = 0; i < 4; i++) ph_circle(PAD + i * 136 + 60, y + 60, 60); y += 170 + 20; } /* (their room while the details come) */
+  else if (D.ncast) { /* the people: faces that slide sideways */
+    int roles = 0; for (int i = 0; i < D.ncast; i++) if (D.role[i][0]) roles = 1; float g = ph_tk(), fw = 120 * g, fh = (roles ? 198 : 170) - 120 + fw, gap = 16 * g; /* (a tablet upright: faces grown as its rows) */ D.fv.max = D.ncast * (fw + gap) - gap + 2 * PAD - SB_W; scroll_tick(&D.fv); ph_drag(0, y, SB_W, fh, &D.fv, 0);
+    for (int i = 0; i < D.ncast; i++) { float x = PAD + i * (fw + gap) - D.fv.pos; if (x > SB_W || x + fw < 0) continue;
+      GLuint ft = D.face[i][0] ? img_get_shaped(D.face[i], (int)fw, (int)fw, fw / 2, 2) : 0; if (!ft || !ph_picture(ft, x, y, fw, fw, fw / 2, WHITE_A(255))) { if (D.face[i][0] || D.faceGot < D.ncast) ph_circle(x + fw / 2, y + fw / 2, fw / 2); else { gfx_circle(x + fw / 2, y + fw / 2, fw / 2, SURF2); icon_draw("ph_user", x + fw / 2 - 26, y + fw / 2 - 26, 52, WHITE_A(90)); } }
+      { int nl = text_draw_wrapped(D.cast[i], x + fw / 2, y + fw + 10, fw + 10, 2, F_TINY, 600, WHITE_A(200), 0, ALIGN_CENTER, 22); if (D.role[i][0]) text_draw(D.role[i], x + fw / 2, y + fw + 12 + (nl > 1 ? 2 : 1) * 22, F_TINY - 2, 500, TXT3, 0, fw + 10, ALIGN_CENTER); } /* the part they play, faint, one line */
+      { float pk = press_hv(x, y, fw, fh); if (pk > 0) gfx_circle(x + fw / 2, y + fw / 2, fw / 2, WHITE_A((int)(40 * pk))); } hit_act(x, y, fw, fh, face_act, i, 0); }
+    y += fh + 20; }
   y += 30; to_reviews(y + D.v.pos); y += reviews_draw(y);
   D.v.max = y + D.v.pos - (SB_H - INS_B - BAR_H) + 30;
   if (SL.on) sticky_logo(); else { char tb[300]; snprintf(tb, sizeof tb, "\001%s", D.it.name); top_bar(tb, 1, D.v.pos - coverH + 220); } /* (the logo docks at the top; a title with no logo keeps its name on the top's pill) */ /* (scrolled, the name's pill in its poster's colour) */
