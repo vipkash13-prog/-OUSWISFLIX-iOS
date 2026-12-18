@@ -75,7 +75,7 @@ static void pan_geo(float *x, float *y, float *w, float *h) { /* the panel's pla
   float pw = fminf(SB_W * 0.44f, 1000); *x = SB_W - pw - 28; *y = 28; *w = pw; *h = SB_H - 56; } /* an iPad sideways: a side panel, no wider than a sheet's card, the film left of it */
 static SbRect pillR[10], orgR; static int shownKind, srcF = -1, infoRow = -1; static Tween infoA; static double downAt; /* pillR: where each pill was drawn (a panel grows from it); srcF: the addon shown (-1 all); infoRow: the stream whose details are up */
 static struct { float x, y, w, h; int i; } holds[64]; static int nholds;
-static Scroll panV, panV2, tabV; static float splitX = -1; static Scroll *dragV; /* panV2: the right one of two lists side by side (each scrolls on its own); splitX: where they part */ static float speed = 1; static int subStyle; /* the subtitles' "Sync & style" tab */
+static Scroll panV, panV2, tabV; static Scroll srcV; static float srcTabY = -1; static int srcLastF = -2; /* OUSWISFLIX: the sources' addon pills, slid sideways (srcTabY: where they are) */ static float splitX = -1; static Scroll *dragV; /* panV2: the right one of two lists side by side (each scrolls on its own); splitX: where they part */ static float speed = 1; static int subStyle; /* the subtitles' "Sync & style" tab */
 static int seekHeld; static Tween seekDim; /* the film paused by a seek (to play on once it lands), the shade over it meanwhile */
 extern int player_now(Item *it, char *vid, size_t vcap, const Stream **st);
 static int playing_local(void) { Item it; char v[96]; const Stream *st; return player_now(&it, v, sizeof v, &st) && !strncmp(st->url, "file:", 5); } /* a file on the phone: seeks land at once */
@@ -199,7 +199,7 @@ static void a_jump(int dir, int b) { (void)b; if (!can_seek()) return; hold_for_
 static double aspAt = -9; static Tween aspK; /* the size just changed: its name shown a moment in its pill */
 static void a_size(int a, int b) { (void)a; (void)b; player_next_aspect(); keep(); aspAt = app_now(); }
 static void a_next(int a, int b) { (void)a; (void)b; player_next(); }
-static void a_panel(int kind, int b) { (void)b; if (panel == kind) { a_back(0, 0); return; } if (!panel) { orgR = pillR[kind == 3 ? 4 : kind]; srcF = -1; } infoRow = -1; tween_set(&infoA, 0); panel = kind; shownKind = kind; memset(&panV, 0, sizeof panV); memset(&panV2, 0, sizeof panV2); memset(&tabV, 0, sizeof tabV); subStyle = 0;
+static void a_panel(int kind, int b) { (void)b; if (panel == kind) { a_back(0, 0); return; } if (!panel) { orgR = pillR[kind == 3 ? 4 : kind]; srcF = -1; } infoRow = -1; tween_set(&infoA, 0); panel = kind; shownKind = kind; memset(&panV, 0, sizeof panV); memset(&panV2, 0, sizeof panV2); memset(&tabV, 0, sizeof tabV); memset(&srcV, 0, sizeof srcV); srcLastF = -2; subStyle = 0;
   if (kind >= 1 && kind <= 4) player_tray_open(kind); else player_tray_close();
   { void ph_live_panel_state(int on); void ph_live_panel_open(Scroll *list); ph_live_panel_state(kind == 9); if (kind == 9) ph_live_panel_open(&panV); }
   tween_to(&panA, 1, 0.36f, EASE_WEB); keep(); }
@@ -387,13 +387,15 @@ static float src_chips(float px, float top, float pw) { /* a tab per addon (the 
   for (int i = 0; i < n; i++) { const char *nm, *tt; int on, open; int k = player_src_row(i, &nm, &tt, &on, &open);
     if (k == 5 && nsrcG < 16) { srcG[nsrcG] = i; srcGname[nsrcG] = nm; srcGon[nsrcG] = on; srcGn[nsrcG++] = 0; } else if (k == 3 && nsrcG) { srcGn[nsrcG - 1]++; if (on) playing = nsrcG - 1; } }
   if (!nsrcG) return top; if (srcF < 0 || srcF >= nsrcG) srcF = playing >= 0 ? playing : 0;
-  static Scroll sv; static Tween tX, tW; float x0 = px + 28 - sv.pos, x = x0, tw[16], onX = 0, onW = 0; char l[16][128]; gfx_clip_push(px, top, pw, 80);
+  static Tween tX, tW; float x0 = px + 28 - srcV.pos, x = x0, tw[16], onX = 0, onW = 0; char l[16][128]; gfx_clip_push(px, top, pw, 80);
   for (int g = 0; g < nsrcG; g++) { snprintf(l[g], 128, "%s  %d", srcGname[g], srcGn[g]); tw[g] = text_width(l[g], 26, 700, 0) + 48 + (srcGon[g] ? 30 : 0);
     gfx_rrect(x, top, tw[g], 62, 31, WHITE_A(16)); if (g == srcF) { onX = x - x0; onW = tw[g]; } phit(x, top, tw[g], 62, a_srcf, g, 0); x += tw[g] + 10; }
   if (panA.v < 0.9f || tW.v <= 0) { tween_set(&tX, onX); tween_set(&tW, onW); } else { tween_to(&tX, onX, 0.3f, EASE_WEB); tween_to(&tW, onW, 0.3f, EASE_WEB); } tween_tick(&tX, phDt); tween_tick(&tW, phDt);
   gfx_rrect(x0 + tX.v, top, tW.v, 62, 31, col_alpha(ACC, 0.8f));
   x = x0; for (int g = 0; g < nsrcG; g++) { float c = clampf(1 - fabsf((x - x0) - tX.v) / tw[g], 0, 1); text_draw(l[g], x + 24, top + 31 - text_line_height(26) / 2.0f, 26, 700, col_mix(WHITE_A(220), ACC_FG, c), 0, 0, ALIGN_LEFT); if (srcGon[g]) spinner(x + tw[g] - 30, top + 31, 10); x += tw[g] + 10; }
-  sv.max = x - x0 + 56 - pw; scroll_tick(&sv); gfx_clip_pop(); return top + 80;
+  srcV.max = x - x0 + 56 - pw; if (srcV.max < 0) srcV.max = 0; srcTabY = top;
+  if (srcF != srcLastF && !srcV.drag) { srcLastF = srcF; float vw = pw - 56; if (onX < srcV.pos) srcV.pos = onX; else if (onX + onW > srcV.pos + vw) srcV.pos = onX + onW - vw; if (srcV.pos > srcV.max) srcV.pos = srcV.max; if (srcV.pos < 0) srcV.pos = 0; srcV.vel = 0; } /* the one picked (the one playing, at first) brought into view */
+  scroll_tick(&srcV); gfx_clip_pop(); return top + 80;
 }
 /* a stream's card: its name on the left and its description on the right, line for line as the addon wrote them
    (people shape that text in the addon's own settings: nothing is read out of it or rearranged) */
@@ -492,7 +494,7 @@ static void panel_draw_in(void) {
       gfx_rrect(x0 + tX.v, top, tW.v, 66, 33, col_alpha(ACC, 0.8f)); } /* the lit pill glides to the tab chosen */
     x = x0; for (int i = 0; i < nt; i++) { float c = onW > 0 ? clampf(1 - fabsf((x - x0) - tX.v) / (tw[i] > 1 ? tw[i] : 1), 0, 1) : 0; text_draw(tn[i], x + tw[i] / 2, top + 33 - text_line_height(28) / 2.0f, 28, 700, col_mix(WHITE_A(220), ACC_FG, c), 0, 0, ALIGN_CENTER); x += tw[i] + 12; }
     gfx_clip_pop(); tabV.max = tot + 56 - pw; scroll_tick(&tabV); top += 88; }
-  if (tk == 2 || tk == 5) top = src_chips(px, top, pw);
+  srcTabY = -1; if (tk == 2 || tk == 5) top = src_chips(px, top, pw);
   float lt = top, lh = py + ph - 24 - lt, x = px + 22, w = pw - 44; gfx_clip_push(px, lt, pw, lh); scroll_tick(&panV); scroll_tick(&panV2); hcY0 = lt; hcY1 = lt + lh;
   { static int lastKey = -1, dir = 1; static Tween navA; int key = kind * 100000 + tk * 1000 + (tk == 4 || tk == 1 ? player_tray_tab() * 10 : 0) + subStyle;
     if (key != lastKey) { dir = key > lastKey ? 1 : -1; if (lastKey >= 0 && panA.v > 0.5f) { tween_set(&navA, 0); tween_to(&navA, 1, 0.3f, EASE_WEB); } else tween_set(&navA, 1); lastKey = key; }
@@ -939,12 +941,14 @@ int phone_player_finger(const SDL_Event *e) {
     if (!locked && on_bar(x, y) && can_seek()) { G.mode = 4; hold_for_seek(); double d = player_dur(); scrubT = (float)(d > 0 ? clampf((x - barX0()) / (barX1() - barX0()), 0, 1) * d : 0); }
     else if (!locked && in_panel(x, y) && TD.on != 3 && y < panTop() + 120 && !(x > panRight() - 72 - 60)) { G.mode = 12; } /* the tray's title: taken any way once the finger moves (the x stays a tap) */
     else if (!locked && in_panel(x, y) && panel == 9 && chTabY > 0 && y >= chTabY && y < chTabY + 66) { G.mode = 31; tabV.drag = 1; tabV.vel = 0; downAt = app_now(); } /* the channels' pills: sideways */
+    else if (!locked && in_panel(x, y) && srcTabY > 0 && y >= srcTabY && y < srcTabY + 66) { G.mode = 32; srcV.drag = 1; srcV.vel = 0; G.vel = 0; downAt = app_now(); } /* OUSWISFLIX: the sources' addon pills: sideways */
     else if (!locked && in_panel(x, y)) { G.mode = 5; dragV = splitX > 0 && (splitMirrored() ? x < splitX : x > splitX) ? &panV2 : &panV; dragV->drag = 1; dragV->vel = 0; downAt = app_now(); }
     return 1; }
   if (!G.on) return 1;
   if (e->type == SDL_FINGERMOTION) { float dx = x - G.x0, dy = y - G.y0; G.x = x; G.y = y; if (hypotf(dx, dy) > 24) tween_to(&pressA, 0, 0.12f, EASE_CSS_EASE); if (locked) return 1;
     if (G.mode == 8) return 1;
     if (G.mode == 31) { float d = G.lx - x; if (tabV.pos < 0 || tabV.pos > tabV.max) d *= 0.4f; tabV.pos += d; float dt = (float)(now - G.lt); if (dt > 0.001f) G.vel = G.vel * 0.3f + d / dt * 0.7f; G.lx = x; G.ly = y; G.lt = now; return 1; }
+    if (G.mode == 32) { float d = (G.lx - x) * (i18n_rtl() ? -1 : 1); /* right to left the row is drawn mirrored: it follows the finger all the same */ if (srcV.pos < 0 || srcV.pos > srcV.max) d *= 0.4f; srcV.pos += d; float dt = (float)(now - G.lt); if (dt > 0.001f) G.vel = G.vel * 0.3f + d / dt * 0.7f; G.lx = x; G.ly = y; G.lt = now; return 1; }
     if (G.mode == 30) { G.lx = x; G.ly = y; G.lt = now; return 1; } /* a channel swiped sideways: decided as it is let go */
     if (G.mode == 5 && TD.on != 3 && dx > 22 && dx > fabsf(dy) * 1.3f) { dragV->drag = 0; dragV->vel = 0; G.mode = 12; } /* the list pushed sideways: the tray is taken instead */
     if (G.mode == 12 && hypotf(dx, dy) > 14) { G.mode = 11; int caught = TD.on == 2; TD.bx = caught ? TD.ox : 0; TD.by = caught ? TD.oy : 0; /* caught on its way home: from where it is */
@@ -987,6 +991,7 @@ int phone_player_finger(const SDL_Event *e) {
     if (G.mode == 6) { if (Z.two) { Z.two = 0; char m[16]; void video_pinch_end(float k, char *out, size_t cap); video_pinch_end(hypotf(Z.x2 - x, Z.y2 - y) / Z.d0, m, sizeof m); pinch_set(m); } G.mode = 0; return 1; }
     if (G.mode == 4) { seek_here(sp_snap(scrubT)); G.mode = 0; keep(); return 1; } /* (lands on the picture shown, its keyframe: libVLC's fast seek goes straight there) */
     if (G.mode == 31) { tabV.drag = 0; tabV.vel = now - G.lt > 0.08 ? 0 : G.vel; G.mode = 0; if (moved) return 1; }
+    if (G.mode == 32) { srcV.drag = 0; srcV.vel = now - G.lt > 0.08 ? 0 : G.vel; G.mode = 0; if (moved) return 1; }
     if (G.mode == 30) { G.mode = 0; float dx = x - G.x0, v = (float)(now - G.lt) < 0.08f && now > G.t0 ? dx / (float)(now - G.t0) : 0; if (fabsf(dx) > SB_W * 0.12f || fabsf(v) > 900) { live_zap(dx < 0 ? 1 : -1); pplat_haptic_k(HK_CLICK, 0.7f); } return 1; } /* far or fast enough: right to left the next one */
     if (G.mode == 5) { dragV->drag = 0; dragV->vel = now - G.lt > 0.08 ? 0 : G.vel; G.mode = 0; if (moved) return 1; }
     if (G.mode == 1) { seek_here(sp_snap(scrubT)); tween_to(&bubA, 0, 0.25f, EASE_CSS_EASE); G.mode = 0; keep(); return 1; }
