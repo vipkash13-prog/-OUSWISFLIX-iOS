@@ -102,5 +102,10 @@
  "Didn't load (the server answered {n})": "تعذّر التحميل (ردّ الخادم {n})",
  "Didn't load (the answer was lost)": "تعذّر التحميل (ضاع الرد)",
  "Didn't load (no answer in time)": "تعذّر التحميل (ما وصل رد في الوقت)",
- "Addon: {name}": "الإضافة: {name}"
+ "Addon: {name}": "الإضافة: {name}",
+ "The addon answered with no links for this id.": "ردّت الإضافة بلا روابط لهذا الرقم.",
+ "The addon refused (the server answered {n}).": "رفضت الإضافة الطلب (ردّ الخادم {n}).",
+ "The addon's answer could not be read.": "تعذّرت قراءة ردّ الإضافة.",
+ "No answer from the addon ({n} s).": "ما ردّت الإضافة (انتظرنا {n} ثانية).",
+ "Asked for:": "الرقم المطلوب:"
 }

@@ -1203,6 +1203,12 @@ static void stream_part_done(StreamPart *p) {
   if (r->pending <= 0) { if (!r->cancelled) r->done(r->total, r->ud); cJSON_Delete(r->own); free(r); }
   free(p);
 }
+/* OUSWISFLIX: each addon's last answer to a stream request (its status, how many, the id asked), for an addon that
+   gave nothing: the sheet says why and which id went to it */
+static struct { char name[96], vid[200]; int st, n; unsigned ms; } stLast[16]; static int stLastN;
+static void st_last_put(const char *name, const char *vid, int st, int n, unsigned ms) { int k = -1; for (int i = 0; i < stLastN; i++) if (!strcmp(stLast[i].name, name)) k = i;
+  if (k < 0) { if (stLastN < 16) k = stLastN++; else k = 15; } copy_str(stLast[k].name, sizeof stLast[k].name, name); copy_str(stLast[k].vid, sizeof stLast[k].vid, vid); stLast[k].st = st; stLast[k].n = n; stLast[k].ms = ms; }
+int sb_stream_last(const char *name, const char *vid, int *st, unsigned *ms) { for (int i = 0; i < stLastN; i++) if (!strcmp(stLast[i].name, name) && !strcmp(stLast[i].vid, vid)) { if (st) *st = stLast[i].st; if (ms) *ms = stLast[i].ms; return 1; } return 0; }
 static void on_streams(int st, const unsigned char *b, size_t n, void *ud) {
   StreamPart *p = ud; StreamReq *r = p->req;
   if (!r->cancelled) { cJSON *j = st >= 200 && st < 300 ? net_json(b) : NULL;
@@ -1210,6 +1216,7 @@ static void on_streams(int st, const unsigned char *b, size_t n, void *ud) {
     int ok2 = st >= 200 && st < 300;
     if (!ok2 || !j) { if (st > 0 && !ok2) fprintf(stderr, "[addon] streams from %s: HTTP error %d (%u ms)\n", p->name, st, ms); else fprintf(stderr, "[addon] streams from %s: %s (%u ms)\n", p->name, ok2 ? "not JSON" : "no answer", ms); }
     else { const cJSON *a = js_arr(j, "streams"); fprintf(stderr, "[addon] streams from %s: %d (%u ms)\n", p->name, a ? cJSON_GetArraySize(a) : 0, ms); if (r->keep && a) kept_put(r->vid, p->idx, a); } /* (every answer, an empty one too: which addon gave what, how fast) */ /* (the code says why: refused, not found, the server's own failure) */
+    { const cJSON *a = j ? js_arr(j, "streams") : NULL; st_last_put(p->name, r->vid, ok2 && !j ? -2 : st, a ? cJSON_GetArraySize(a) : 0, ms); }
     if (j) sc_put(p->url, js_arr(j, "streams")); streams_answer(p, js_arr(j, "streams")); net_json_free(j); }
   stream_part_done(p);
 }
@@ -1249,7 +1256,7 @@ static unsigned streams_req(const char *type, const char *vid, int only, StreamP
     r->pending++; if (!r->keep && kept_get(vid, p->idx)) { net_file("", on_kept_streams, p); continue; } /* (just asked by the check: its answer, on the next frame) */
     copy_str(p->url, sizeof p->url, url); const cJSON *hit = r->keep ? NULL : sc_get(url);
     if (hit) { p->cached = cJSON_Duplicate(hit, 1); net_file("", on_cached_streams, p); } /* (answered on the next frame) */
-    else net_get_timeout(url, 60000, on_streams, p); } /* slow debrid addons and on-demand scrapers can take 20-50 s: the official apps wait as long */
+    else { fprintf(stderr, "[addon] streams asked of %s for %s %s\n", p->name, type, vid); net_get_timeout(url, 60000, on_streams, p); } } /* slow debrid addons and on-demand scrapers can take 20-50 s: the official apps wait as long */
   r->count = r->pending; if (!r->pending) { done(0, ud); free(r); return 0; }
   if (ans) ans(r->pending, r->count, ud); /* (how many were asked, at once: a wait can say how many are left from its start) */
   return r->tok;
