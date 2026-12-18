@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include "phone/phone.h"
 float pplat_density(void) { const char *d = getenv("SB_DENSITY"); return d && atof(d) > 0 ? (float)atof(d) : 2; } /* SB_DENSITY: another device in a window that fits the screen (1.4: a 10-inch tablet in a 560x896 window) */
-void pplat_insets(float *top, float *bottom) { *top = 0; *bottom = 0; }
+void pplat_insets(float *top, float *bottom) { *top = 0; *bottom = 0; const char *e = getenv("SB_INSETS"); if (e) sscanf(e, "%f,%f", top, bottom); } /* OUSWISFLIX: SB_INSETS="59,34": an iPhone's status bar and gesture bar, in the window's pixels (its screenshots) */
 int pplat_open_player(const char *url, const char *title, const char *headers, double startSec, const char *key) {
   fprintf(stderr, "[play] phone player: %s (%s) from %.0f s, key %s%s%s\n", url, title, startSec, key, headers && *headers ? ", headers " : "", headers ? headers : ""); return 1; }
 int pplat_open_external_with(const char *url, const char *title, const char *pkg) { fprintf(stderr, "[play] another app (%s): %s (%s)\n", pkg && *pkg ? pkg : "ask", url, title); return 1; }

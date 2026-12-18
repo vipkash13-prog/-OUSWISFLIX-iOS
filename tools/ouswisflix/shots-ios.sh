@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# OUSWISFLIX: pictures of the phone's screens, from the phone app's Mac preview (the same screens, drawn by the same
+# code as on the iPhone), at an iPhone's size: 393 x 852 points with its status bar (59) and gesture bar (34), in
+# Arabic, without an account (the default rows). Run on the Mac build machine after tools/ouswisflix/ci-build-ios.sh
+# has built SDL's sources there. Output: dist/shots/*.png
+# Usage: tools/ouswisflix/shots-ios.sh
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; PRIV="${ORIGIN_BUILD:-$HOME/origin-build}"
+OUT="$ROOT/dist/shots"; rm -rf "$OUT"; mkdir -p "$OUT"
+
+# SDL for the Mac, once (the preview links it as tools/phone/build.sh expects: $PRIV/mac/sdl2 with its sdl2-config)
+if [ ! -x "$PRIV/mac/sdl2/bin/sdl2-config" ]; then echo "== SDL2 (mac)"
+  cmake -S "$PRIV/mac/SDL2-2.30.12" -B "$PRIV/mac/sdl2-build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PRIV/mac/sdl2" -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF -DCMAKE_OSX_ARCHITECTURES=arm64 >/dev/null
+  cmake --build "$PRIV/mac/sdl2-build" >/dev/null && cmake --install "$PRIV/mac/sdl2-build" >/dev/null; fi
+echo "== phone preview (mac)"; KEYS="$PRIV/keys.env" bash "$ROOT/tools/phone/build.sh" mac | tail -2
+
+# one run: its pictures at the frames asked (60 a second), its scripted taps and scrolls (layout units: 720 wide)
+shoot() { # name seconds script shots
+  local name="$1" secs="$2" script="$3" shots="$4"
+  ( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=393x852 SB_DENSITY=2 SB_INSETS=118,68 SB_ALARM="$secs" \
+      SB_SCRIPT="$script" SB_SHOTS="$shots" ./build/phone-mac/stremioorigin-phone > "$OUT/$name.log" 2>&1 ) || true
+  echo "== $name: $(ls "$OUT" | grep -c png) pictures so far"; }
+# Home: its top, then scrolled to its rows
+shoot home 40 "1500:mwheel 360 900 0 -6" "1200:$OUT/1-home.png,1800:$OUT/2-home-rows.png"
+ls -l "$OUT"

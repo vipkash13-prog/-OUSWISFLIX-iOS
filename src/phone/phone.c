@@ -361,6 +361,7 @@ static void tab_act(int i, int b) { (void)b;
   if (SCR == TABS[i]) { if (screens[SCR]->key) screens[SCR]->key(K_CH_UP); return; } /* the tab again: back to its top */
   ph_sheet_close(); app_go(TABS[i], NULL, 1); }
 static void tab_set(int i, int b) { (void)b; if (i == pill_at()) return; tab_act(i, 0); }
+void ph_tab_go(int i) { tab_act(i, 0); } /* OUSWISFLIX: a place of the bar from a page's own button (Home's Downloads) */
 static int is_root(void) { return SCR == SCR_HOME || SCR == SCR_DISC || SCR == SCR_LIB; }
 static void lglass_p(float x, float y, float w, float h, float r, uint32_t tint, float press);
 static float qpDrawAt[2]; static int gmLight; /* the next grab's sharp backdrop made light (the top's strip) */
@@ -825,7 +826,10 @@ static void bar_draw_in(void) {
     gfx_scale_push(k, k, x + w / 2, cy);
     if (tb && tabLbl) { float lw = text_width(LB[i], TAB_F, 700, 0), iw = tabLbl == 2 ? 50 : 0, gx = SLOT(1 + i) - (iw + lw) / 2, lh = text_line_height(TAB_F); /* a tablet: its sign and its name, or the name alone */
       if (iw > 0) { soft_shadow(gx, cy - 20, 40, 40); icon_draw(IC[i], gx, cy - 20, 40, c); } soft_shadow(gx + iw, cy - lh / 2, lw, lh); text_draw(LB[i], gx + iw, cy - lh / 2.0f, TAB_F, 700, c, 0, 0, ALIGN_LEFT); }
-    else { soft_shadow(x + w / 2 - 26, cy - 26, 52, 52); icon_draw(IC[i], x + w / 2 - 26, cy - 26, 52, c); } gfx_scale_pop();
+    else { /* OUSWISFLIX: a phone, as Netflix's bar: each place's sign with its name under it */
+      int lp = (int)ph_fit_px(LB[i], F_TINY, at ? 800 : 600, 0, w - 8); float lh = text_line_height(lp), iy = cy - (40 + 4 + lh) / 2;
+      soft_shadow(x + w / 2 - 20, iy, 40, 40); icon_draw(IC[i], x + w / 2 - 20, iy, 40, c);
+      text_draw(LB[i], x + w / 2, iy + 44, lp, at ? 800 : 600, c, 0, w - 6, ALIGN_CENTER); } gfx_scale_pop();
     hit_act(x, cy - r, w, ph, tab_act, i, 0); }
   if (swOn) gfx_scale_pop();
   el_pop(); if (sideHid > 0.001f) gfx_opacity_pop();
