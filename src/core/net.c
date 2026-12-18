@@ -81,11 +81,11 @@ typedef struct Req {
 } Req;
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
-static Req *queue, *queueTail, *slowQ, *slowTail, *finished, *inflight[11], *fqueue, *fqueueTail;
+static Req *queue, *queueTail, *slowQ, *slowTail, *finished, *inflight[17], *fqueue, *fqueueTail;
 static pthread_cond_t slowCv = PTHREAD_COND_INITIALIZER;
 static pthread_cond_t fcv = PTHREAD_COND_INITIALIZER;
 static unsigned nextId = 1; static int npending;
-#define WORKERS 11  /* 0-4 take the quick requests (catalogs, details, the account); 5-10 the slow ones (stream addons, up to
+#define WORKERS 17  /* 0-4 take the quick requests (catalogs, details, the account); 5-16 the slow ones (OUSWISFLIX: twelve, not six: every home row waits up to 45 s there, and rows stood grey behind slow addons) (stream addons, up to
                        60 s each): details never wait behind a debrid addon thinking. Six, not three: the official apps ask
                        every stream addon at once, and three made the fourth addon onward wait behind the slow ones */
 #define SLOW0 5

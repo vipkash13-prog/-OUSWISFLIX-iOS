@@ -180,11 +180,45 @@ const char *sb_addon_configure_url(const cJSON *a, char *out, size_t cap) { out[
 static const char *type_label(const char *t) { return !strcmp(t, "movie") ? T("Movies") : !strcmp(t, "series") ? T("Series") : t; }
 /* OUSWISFLIX: an addon's catalog name in the app's language ("List for you": قائمة لك; "Because you watched X": لأنك
    شاهدت X); a name it has no word for stays as the addon gave it */
+/* OUSWISFLIX: a catalog's own name in Arabic, word by word when the word files lack the whole name ("DEL Kdrama Series":
+   «مسلسلات دراما كورية · DEL»): the kinds first, then the describing words, a word not known (an addon's own mark) kept at the end */
+static int oxCatType; /* (the name already says its kind: no « · مسلسلات» after it) */
+static const char *ox_cat_words(const char *nm, char *out, size_t cap) {
+  static const char *const W[][3] = { /* word(s), Arabic, n = a kind / noun, a = describing, t = a kind that is a type, - = dropped */
+    { "tv shows", "مسلسلات", "t" }, { "tv series", "مسلسلات", "t" }, { "top rated", "الأعلى تقييماً", "a" }, { "most popular", "الأكثر شعبية", "a" }, { "new releases", "أحدث الإصدارات", "a" },
+    { "recently added", "أُضيفت مؤخراً", "a" }, { "in theaters", "في السينما", "a" }, { "coming soon", "قريباً", "a" }, { "sci-fi", "خيال علمي", "n" }, { "science fiction", "خيال علمي", "n" },
+    { "k-drama", "دراما كورية", "n" }, { "k-dramas", "دراما كورية", "n" }, { "c-drama", "دراما صينية", "n" }, { "j-drama", "دراما يابانية", "n" }, { "this week", "هذا الأسبوع", "a" }, { "this year", "هذا العام", "a" },
+    { "series", "مسلسلات", "t" }, { "shows", "مسلسلات", "t" }, { "show", "مسلسلات", "t" }, { "tv", "تلفزيون", "n" }, { "movies", "أفلام", "t" }, { "movie", "أفلام", "t" }, { "films", "أفلام", "t" }, { "film", "أفلام", "t" },
+    { "kdrama", "دراما كورية", "n" }, { "kdramas", "دراما كورية", "n" }, { "cdrama", "دراما صينية", "n" }, { "jdrama", "دراما يابانية", "n" }, { "drama", "دراما", "n" }, { "dramas", "دراما", "n" },
+    { "anime", "أنمي", "n" }, { "cartoons", "رسوم متحركة", "n" }, { "animation", "رسوم متحركة", "n" }, { "animated", "رسوم متحركة", "n" }, { "documentaries", "وثائقيات", "n" }, { "documentary", "وثائقيات", "n" },
+    { "action", "أكشن", "n" }, { "comedy", "كوميديا", "n" }, { "comedies", "كوميديا", "n" }, { "horror", "رعب", "n" }, { "thriller", "إثارة", "n" }, { "thrillers", "إثارة", "n" }, { "romance", "رومانسية", "n" },
+    { "romantic", "رومانسية", "n" }, { "crime", "جريمة", "n" }, { "family", "عائلية", "n" }, { "kids", "أطفال", "n" }, { "children", "أطفال", "n" }, { "fantasy", "فانتازيا", "n" }, { "mystery", "غموض", "n" },
+    { "adventure", "مغامرة", "n" }, { "war", "حرب", "n" }, { "history", "تاريخ", "n" }, { "historical", "تاريخية", "n" }, { "music", "موسيقى", "n" }, { "musical", "موسيقية", "n" }, { "western", "غرب أمريكي", "n" },
+    { "sport", "رياضة", "n" }, { "sports", "رياضة", "n" }, { "reality", "واقع", "n" }, { "talk", "حوارية", "n" }, { "news", "أخبار", "n" }, { "biography", "سيرة ذاتية", "n" }, { "superhero", "أبطال خارقون", "n" },
+    { "korean", "كورية", "a" }, { "chinese", "صينية", "a" }, { "japanese", "يابانية", "a" }, { "turkish", "تركية", "a" }, { "indian", "هندية", "a" }, { "arabic", "عربية", "a" }, { "arab", "عربية", "a" },
+    { "asian", "آسيوية", "a" }, { "spanish", "إسبانية", "a" }, { "french", "فرنسية", "a" }, { "english", "إنجليزية", "a" }, { "american", "أمريكية", "a" }, { "british", "بريطانية", "a" }, { "thai", "تايلاندية", "a" },
+    { "popular", "رائجة", "a" }, { "trending", "رائجة الآن", "a" }, { "top", "الأبرز", "a" }, { "best", "الأفضل", "a" }, { "new", "جديدة", "a" }, { "latest", "الأحدث", "a" }, { "recent", "حديثة", "a" },
+    { "featured", "مختارة", "a" }, { "recommended", "مقترحة", "a" }, { "upcoming", "قادمة", "a" }, { "classic", "كلاسيكية", "a" }, { "classics", "كلاسيكية", "a" }, { "airing", "تُعرض الآن", "a" },
+    { "today", "اليوم", "a" }, { "now", "الآن", "a" }, { "all", "كل", "a" }, { "rated", "تقييماً", "a" }, { "weekly", "هذا الأسبوع", "a" }, { "daily", "اليوم", "a" }, { "free", "مجانية", "a" },
+    { "list", "قائمة", "n" }, { "collection", "مجموعة", "n" }, { "collections", "مجموعات", "n" }, { "catalog", "", "-" }, { "of", "", "-" }, { "the", "", "-" }, { "and", "", "-" }, { "&", "", "-" }, { "-", "", "-" } };
+  enum { NW = sizeof W / sizeof W[0] };
+  char types[96] = "", nouns[256] = "", adjs[256] = "", rest[160] = ""; int known = 0; oxCatType = 0; const char *p = nm;
+  while (*p) { while (*p == ' ' || *p == '|' || *p == ':' || *p == '/' || *p == '(' || *p == ')' || *p == ',') p++; if (!*p) break;
+    int hit = -1; size_t hl = 0;
+    for (int w = 0; w < NW; w++) { size_t l = strlen(W[w][0]); if (l > hl && !strncasecmp(p, W[w][0], l) && (!p[l] || strchr(" |:/(),", p[l]))) { hit = w; hl = l; } }
+    if (hit >= 0) { known++; char k = W[hit][2][0]; if (k == 't') oxCatType = 1;
+      if (k != '-') { char *d = k == 'a' ? adjs : k == 't' ? types : nouns; size_t dc = k == 'a' ? sizeof adjs : k == 't' ? sizeof types : sizeof nouns, dl = strlen(d);
+        if (!strstr(d, W[hit][1])) snprintf(d + dl, dc - dl, "%s%s", dl ? " " : "", W[hit][1]); }
+      p += hl; continue; }
+    size_t l = strcspn(p, " |:/(),"); size_t rl = strlen(rest); snprintf(rest + rl, sizeof rest - rl, "%s%.*s", rl ? " " : "", (int)l, p); p += l; }
+  if (!known || (!types[0] && !nouns[0] && !adjs[0])) { oxCatType = 0; snprintf(out, cap, "%s", nm); return out; }
+  snprintf(out, cap, "%s%s%s%s%s%s%s", types, types[0] && nouns[0] ? " " : "", nouns, (types[0] || nouns[0]) && adjs[0] ? " " : "", adjs, rest[0] ? " \xc2\xb7 " : "", rest); return out; }
 static const char *cat_label(const char *nm, char *out, size_t cap) {
-  static const char *const pre = "Because you watched"; size_t pl = strlen(pre);
+  oxCatType = 0; static const char *const pre = "Because you watched"; size_t pl = strlen(pre);
   if (!strncasecmp(nm, pre, pl) && (nm[pl] == ' ' || nm[pl] == ':' || !nm[pl])) { const char *r = nm + pl; while (*r == ' ' || *r == ':') r++;
     const char *f = T("Because you watched {name}"); const char *at = strstr(f, "{name}"); if (at) { snprintf(out, cap, "%.*s%s%s", (int)(at - f), f, r, at + 6); size_t l = strlen(out); while (l && out[l - 1] == ' ') out[--l] = 0; return out; } }
-  snprintf(out, cap, "%s", T(nm)); return out; }
+  snprintf(out, cap, "%s", T(nm)); if (strcmp(out, nm) || !strcmp(T("Movies"), "Movies")) return out; /* (a whole name the word files know, or English shown) */
+  return ox_cat_words(nm, out, cap); }
 static void def_url(CatalogDef *d) { snprintf(d->url, sizeof d->url, "%s%s%s.json", d->path, d->extra[0] ? "/" : "", d->extra); addon_q_add(d->url, sizeof d->url, d->q); }
 static void def_q(CatalogDef *d, const char *q) { copy_str(d->q, sizeof d->q, q); def_url(d); } /* (the addon's query after each URL: #107) */
 static void def_set(CatalogDef *d, const char *title, const char *type, const char *path, const char *extra, int skip, const char *key) {
@@ -201,7 +235,7 @@ static int board_defs(CatalogDef *out, int max, int from) {
       const char *ctype = js_str(cat, "type", NULL), *cid = js_str(cat, "id", NULL); char ex[200];
       if (ctype && cid && *ctype && *cid && addon_cat_default_extra(cat, ex, sizeof ex) == 0 && seen++ >= from && n < max) {
         CatalogDef *d = &out[n++]; const char *nm = js_str(cat, "name", ""); char title[96], key[48], path[SB_ADDON_REQ], te[96], ie[300];
-        char cl[96]; cat_label(nm, cl, sizeof cl); snprintf(title, sizeof title, "%s%s%s", cl, *nm ? " · " : "", type_label(ctype)); { const char *aid = js_str(js_obj(ad, "manifest"), "id", NULL); unsigned long long h = 1469598103934665603ull; const char *parts[3] = { aid ? aid : base, ctype, cid }; /* (stable: an addon installed or removed elsewhere in the list changes no other catalog's key) */
+        char cl[96]; cat_label(nm, cl, sizeof cl); snprintf(title, sizeof title, "%s%s%s", cl, *nm && !oxCatType ? " · " : "", oxCatType ? "" : type_label(ctype)); { const char *aid = js_str(js_obj(ad, "manifest"), "id", NULL); unsigned long long h = 1469598103934665603ull; const char *parts[3] = { aid ? aid : base, ctype, cid }; /* (stable: an addon installed or removed elsewhere in the list changes no other catalog's key) */
           for (int q = 0; q < 3; q++) { for (const char *c = parts[q]; *c; c++) h = (h ^ (unsigned char)*c) * 1099511628211ull; h = (h ^ 0x1f) * 1099511628211ull; }
           snprintf(key, sizeof key, "h%016llx", h); }
         addon_urlenc(ctype, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
@@ -293,7 +327,7 @@ int sb_disc_defs_f(CatalogDef *out, int max, const char *type, const char *genre
     if (cats) cJSON_ArrayForEach(cat, cats) { const char *ct = js_str(cat, "type", ""), *cid = js_str(cat, "id", ""); const cJSON *opts = NULL;
       if (n < max && *cid && type_ok(ct, type) && addon_cat_extra(cat, "genre", NULL, &opts, NULL) && opts && has_opt(opts, genre) && addon_cat_accepts(cat, G, 1)) {
         char ex[200] = "", title[96], key[48], path[SB_ADDON_REQ], te[96], ie[300]; const char *nm = js_str(cat, "name", ""); addon_extra_add(ex, sizeof ex, "genre", genre);
-        char cl[96]; cat_label(nm, cl, sizeof cl); snprintf(title, sizeof title, "%s%s%s", cl, *nm ? " · " : "", type_label(ct)); snprintf(key, sizeof key, "f%d_%d", ai, ci);
+        char cl[96]; cat_label(nm, cl, sizeof cl); snprintf(title, sizeof title, "%s%s%s", cl, *nm && !oxCatType ? " · " : "", oxCatType ? "" : type_label(ct)); snprintf(key, sizeof key, "f%d_%d", ai, ci);
         addon_urlenc(ct, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
         def_set(&out[n], title, ct, path, ex, addon_cat_extra(cat, "skip", NULL, NULL, NULL), key); def_q(&out[n], aq); n++; }
       ci++; }

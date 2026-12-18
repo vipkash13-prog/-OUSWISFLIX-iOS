@@ -25,7 +25,7 @@ float ph_live_row(float y, Scroll *s, int rowIdx, HitFn focus, int focusedIdx); 
 #include "core/homeslots.h"
 #include "core/store.h"
 #define MAXR 128 /* every catalog its row, as the TV's board (40 left the rest of an account with many addons out) */
-typedef struct { CatalogDef def; ItemList list; int got; Scroll s; int retries; double retryAt; int skipAt, skipAlt, more, paging; double pageAt; } HRow; /* skipAt..pageAt: the catalog's further pages, asked as the row is scrolled near its end (as the TVs') */ /* retryAt: no answer, asked again then (8, 20, 45 s) */
+typedef struct { CatalogDef def; ItemList list; int got; Scroll s; int retries; double retryAt; int skipAt, skipAlt, more, paging; double pageAt; int failed; double askedAt; } HRow; /* skipAt..pageAt: the catalog's further pages, asked as the row is scrolled near its end (as the TVs') */ /* retryAt: no answer, asked again then (8, 20, 45 s) */
 typedef struct { HRow rows[MAXR]; int n; ItemList cw, up; Scroll cws, ups, v; unsigned lib, gen; int filter, fr, fi; float lastY[MAXR + 2]; int heroRow; Timer1 in; Timer1 sw; int swDir; double loadAt; int waitTold; int ord[MAXR + 4], nord; unsigned ordKey; } Board; /* ord: the rows in the person's order (-2 Continue Watching, -5 Live TV, -4 Upcoming, i a catalog's row), hidden ones out */
 static Board B[2]; /* Home, Discover */
 /* Discover's spotlight: this year's films and the trending series, alternating, eight in all; it slides on by itself
@@ -130,8 +130,11 @@ int ph_home_slot_items(int kind, const char *key, const Item **items) { Board *b
   return 0; }
 static void lib_rows(Board *b) { itemlist_clear(&b->cw); lib_cw_items(&b->cw); itemlist_clear(&b->up); notify_upcoming(&b->up); b->lib = lib_version(); } /* Continue Watching (new episodes too) and Upcoming: from the library */
 
-static void got_row(ItemList *l, int cached, void *ud) { (void)cached; unsigned tag = (unsigned)(uintptr_t)ud; Board *b = &B[tag >> 24]; int i = (tag >> 8) & 255; if ((tag & 255) != (b->gen & 255) || i >= b->n || !l) { if (l) itemlist_free(l); return; }
-  HRow *r = &b->rows[i]; if (getenv("SB_HOMEDBG")) fprintf(stderr, "[home] %s: %d titles came (total %d, skip %d)\n", r->def.title, l->n, l->total, r->def.skip); /* (development) */ if (l->n > 0) taste_hide_list(l); /* (Not for me: out of every row, as the TVs') */ if (!l->n && l->total < 0 && !r->list.n && r->retries < 3) { static const double W[3] = { 8, 20, 45 }; r->retryAt = app_now() + W[r->retries]; r->retries++; itemlist_free(l); fprintf(stderr, "[home] %s: no answer, asked again in %.0f s\n", r->def.title, W[r->retries - 1]); return; } /* (an addon that makes its lists on demand: a slow first answer is not the end of the row) */
+static void got_row(ItemList *l, int cached, void *ud) { (void)cached; unsigned tag = (unsigned)(uintptr_t)ud; Board *b = &B[tag >> 24]; int i = (tag >> 8) & 255; if ((tag & 255) != (b->gen & 255) || i >= b->n) { if (l) itemlist_free(l); return; }
+  if (!l) { l = calloc(1, sizeof *l); l->items = calloc(1, sizeof(Item)); l->total = -1; } /* OUSWISFLIX: no list at all is a failed answer, asked again (it left the row grey for good) */
+  HRow *r = &b->rows[i]; if (getenv("SB_HOMEDBG")) fprintf(stderr, "[home] %s: %d titles came (total %d, skip %d)\n", r->def.title, l->n, l->total, r->def.skip); /* (development) */ if (l->n > 0) taste_hide_list(l); /* (Not for me: out of every row, as the TVs') */ if (!l->n && l->total < 0 && !r->list.n && r->retries < 3) { static const double W[3] = { 8, 20, 45 }; r->retryAt = app_now() + W[r->retries]; r->retries++; itemlist_free(l); fprintf(stderr, "[home] %s: no answer, asked again in %.0f s\n", r->def.title, W[r->retries - 1]); return; }
+  if (!l->n && l->total < 0 && !r->list.n) { r->failed = 1; r->got = 1; r->retryAt = 0; itemlist_free(l); fprintf(stderr, "[home] %s: no answer after the retries (Retry shown)\n", r->def.title); return; } /* OUSWISFLIX: a row that never answered: its name and Retry */
+  r->failed = 0; /* (an addon that makes its lists on demand: a slow first answer is not the end of the row) */
   if (!l->n && !r->got) fprintf(stderr, "[home] %s: answered with nothing (row hidden)\n", r->def.title); /* (a catalog empty here: a region's, a service the account lacks) */
   if (l->n > 0 || !r->got) { int got = l->n; itemlist_clear(&r->list); r->list = *l; free(l); r->skipAt = got; r->skipAlt = r->list.total > got ? r->list.total : 0; r->more = r->def.skip && r->list.n > 0; r->paging = 0; } else itemlist_free(l); r->got = 1; }
 /* a further page of a row's catalog (the first brought 16): added at its end, the titles already there skipped; a page
@@ -162,7 +165,7 @@ static void load(Board *b, int disc) {
   static CatalogDef defs[MAXR]; int n = disc ? /* (static: 128 of them, each with its addon's whole address, too big for the stack) */ sb_disc_defs(defs, MAXR) : sb_home_defs(defs, MAXR);
   live_refresh(0); if (live_catalogs() > 0) { int k = 0; for (int i = 0; i < n; i++) if (!live_type(defs[i].type)) defs[k++] = defs[i]; n = k; } /* the live catalogs: in the Live TV row's All channels, not as rows of posters */
   for (int i = 0; i < b->n; i++) itemlist_clear(&b->rows[i].list); memset(b->rows, 0, sizeof b->rows); b->n = n; b->gen++;
-  for (int i = 0; i < n; i++) { b->rows[i].def = defs[i]; b->rows[i].retries = 0; b->rows[i].retryAt = 0; sb_catalog(&b->rows[i].def, got_row, (void *)(uintptr_t)((disc << 24) | (i << 8) | (b->gen & 255))); }
+  for (int i = 0; i < n; i++) { b->rows[i].def = defs[i]; b->rows[i].retries = 0; b->rows[i].retryAt = 0; b->rows[i].failed = 0; b->rows[i].askedAt = app_now(); sb_catalog(&b->rows[i].def, got_row, (void *)(uintptr_t)((disc << 24) | (i << 8) | (b->gen & 255))); }
   lib_rows(b); home_order(b); b->fr = -1; (void)disc; F.n = 0; b->loadAt = app_now(); b->waitTold = 0; fprintf(stderr, "[home] %d rows asked\n", n);
 }
 static const Item *hero_item(Board *b) { for (int i = 0; i < b->n; i++) if (b->rows[i].list.n > 0 && (b->filter == 0 || !strcmp(b->rows[i].def.type, b->filter == 1 ? "series" : "movie"))) { b->heroRow = i; return &b->rows[i].list.items[0]; } return NULL; }
@@ -182,7 +185,15 @@ static void cats_act(int a, int b2) { (void)a; (void)b2; Board *b = me(); const 
 
 static void enter(const void *params) { (void)params; Board *b = me(); bg_clear(); if (!b->n || b->lib != lib_version()) load(b, 0); else lib_rows(b); { extern int app_entered_by_swipe; if (app_entered_by_swipe) b->in.on = 0; else timer_start(&b->in, 0.4f); } } /* swiped back to: already in place */
 static void leave(void) {}
-static void tick(float dt) { (void)dt; { double now = app_now(); for (int k = 0; k < 2; k++) { Board *bb = &B[k]; for (int i = 0; i < bb->n; i++) { HRow *r = &bb->rows[i]; if (r->retryAt > 0 && now >= r->retryAt) { r->retryAt = 0; sb_catalog(&r->def, got_row, (void *)(uintptr_t)((k << 24) | (i << 8) | (bb->gen & 255))); } } } } Board *b = me(); if (!b->waitTold && b->loadAt > 0 && app_now() - b->loadAt > 30) { b->waitTold = 1; int w = 0; char names[400] = ""; size_t k = 0; for (int i = 0; i < b->n; i++) if (!b->rows[i].got) { w++; if (k + 60 < sizeof names) k += (size_t)snprintf(names + k, sizeof names - k, "%s%s", k ? ", " : "", b->rows[i].def.title); } if (w) fprintf(stderr, "[home] after 30 s, %d of %d rows still unanswered: %s\n", w, b->n, names); } /* (a row that never answers: which) */ timer_tick(&b->sw, dt); if (b->lib != lib_version()) lib_rows(b); timer_tick(&b->in, dt);
+/* OUSWISFLIX: a row that never answered: its name, a line, and Retry (asked again at once) */
+static void retry_act(int a, int i) { Board *b = &B[a]; if (i < 0 || i >= b->n) return; HRow *r = &b->rows[i]; pplat_haptic_k(HK_TICK, 0.5f);
+  r->failed = 0; r->got = 0; r->retries = 0; r->retryAt = 0; r->askedAt = app_now(); sb_catalog(&r->def, got_row, (void *)(uintptr_t)((a << 24) | (i << 8) | (b->gen & 255))); }
+static float row_failed(Board *b, int i, float y) { HRow *r = &b->rows[i]; char t[200]; snprintf(t, sizeof t, "%s", T(r->def.title));
+  float lh = text_line_height(F_H2 - 2); text_draw(t, PAD, y + 10, F_H2 - 2, 800, TXT, -0.2f, SB_W - 2 * PAD, ALIGN_START);
+  float by = y + 10 + lh + 14, bw = 260; text_draw(T("This row didn't load"), PAD, by + 32 - text_line_height(F_SMALL) / 2.0f, F_SMALL, 600, WHITE_A(170), 0, SB_W - 2 * PAD - bw - 20, ALIGN_START);
+  button(SB_W - PAD - bw, by, bw, 64, NULL, T("Retry"), 0, retry_act, (int)(b - B), i); return 10 + lh + 14 + 64 + 36; }
+static void tick(float dt) { (void)dt; { double now = app_now(); for (int k = 0; k < 2; k++) { Board *bb = &B[k]; for (int i = 0; i < bb->n; i++) { HRow *r = &bb->rows[i]; if (!r->got && !r->retryAt && r->askedAt > 0 && now - r->askedAt > 75) { r->failed = 1; r->got = 1; fprintf(stderr, "[home] %s: no answer in 75 s (Retry shown)\n", r->def.title); } /* OUSWISFLIX: an answer lost on the way: not grey for ever */
+      if (r->retryAt > 0 && now >= r->retryAt) { r->retryAt = 0; r->askedAt = now; sb_catalog(&r->def, got_row, (void *)(uintptr_t)((k << 24) | (i << 8) | (bb->gen & 255))); } } } } Board *b = me(); if (!b->waitTold && b->loadAt > 0 && app_now() - b->loadAt > 30) { b->waitTold = 1; int w = 0; char names[400] = ""; size_t k = 0; for (int i = 0; i < b->n; i++) if (!b->rows[i].got) { w++; if (k + 60 < sizeof names) k += (size_t)snprintf(names + k, sizeof names - k, "%s%s", k ? ", " : "", b->rows[i].def.title); } if (w) fprintf(stderr, "[home] after 30 s, %d of %d rows still unanswered: %s\n", w, b->n, names); } /* (a row that never answers: which) */ timer_tick(&b->sw, dt); if (b->lib != lib_version()) lib_rows(b); timer_tick(&b->in, dt);
   { static unsigned adSig; static int seen; unsigned sg = sb_addons_sig(); if (!seen) { seen = 1; adSig = sg; } else if (sg != adSig) { adSig = sg; fprintf(stderr, "[home] the addons on changed (a profile switched, or one turned on or off): the rows made again\n"); app_refresh_boards(); } } } /* (each profile its own addons: its own rows, as the TVs' board does with sb_addons_sig) */
 static void face_act(int a, int b) { (void)a; (void)b; pplat_haptic_k(HK_TICK, 0.5f); whos_open(0); }
 /* ---- OUSWISFLIX: Home as the Netflix iPhone app (its 2025 design) lays it out, on a phone held upright:
@@ -246,8 +257,8 @@ static float nf_chip(float x, float y, const char *label, int on, int caret, Hit
   gfx_scale_pop(); hit_act(x, y, w, h, act, a, 0); return w; }
 /* the top: drawn last, over the page; its shade comes in as the page moves under it */
 static void nf_header(Board *b) {
-  float k = clampf(b->v.pos / 140.0f, 0, 1), top = nf_top(); k = k * k * (3 - 2 * k);
-  if (k > 0.001f) { gfx_rect(0, 0, SB_W, top, col_alpha(PAGE | 0xff000000u, 0.98f * k)); gfx_rrect_v(0, top, SB_W, 30, 0, col_alpha(PAGE | 0xff000000u, 0.6f * k), col_alpha(PAGE | 0xff000000u, 0)); }
+  float k = clampf(b->v.pos / 28.0f, 0, 1), top = nf_top(); k = k * k * (3 - 2 * k); /* OUSWISFLIX: dark as soon as the page moves (it let the rows show through Home and the chips) */
+  if (k > 0.001f) { gfx_rect(0, 0, SB_W, top, col_alpha(0xff0a0a0au, k)); gfx_rrect_v(0, top, SB_W, 30, 0, col_alpha(PAGE | 0xff000000u, 0.6f * k), col_alpha(PAGE | 0xff000000u, 0)); }
   else gfx_rrect_v(0, 0, SB_W, INS_T + 40, 0, BLACK_A(90), BLACK_A(0)); /* (a faint shade behind the clock) */
   hit_shield(0, 0, SB_W, top);
   float cy = ph_status_top() + NF_HDR / 2, ms = 50; ox_mark(PAD, cy - ms / 2, ms, 12);
@@ -315,7 +326,8 @@ static void draw(void) {
     if (o == -4) { static float upK = -1; if (b->filter != 2) y += row_draw_k(T("Upcoming episodes"), &b->up, 1, y, &b->ups, -4, focus, b->fr == -4 ? b->fi : -1, &upK); continue; } /* the library's series airing in the next two weeks */
     if (o < 0 || o >= b->n) continue; int i = o; HRow *r = &b->rows[i]; b->lastY[i + 2] = y + b->v.pos - INS_T - 20;
     if (b->filter && strcmp(r->def.type, b->filter == 1 ? "series" : "movie")) continue;
-    if (!r->got) { waiting++; continue; }
+    if (!r->got) { if (app_now() - r->askedAt < 20) waiting++; continue; } /* OUSWISFLIX: grey boxes only while the first answers come; a slow row shows when it comes */
+    if (r->failed) { y += row_failed(b, i, y); continue; }
     char t[200]; snprintf(t, sizeof t, "%s", T(r->def.title)); y += row_draw(t, &r->list, 0, y, &r->s, i, focus, b->fr == i ? b->fi : -1); row_more(b, i); }
   gfx_offset_pop();
   if (waiting) { float g = ph_tk(), pw = POSTER_W * g, ph = POSTER_H * g; for (int k = 0; k < 2 && y < SB_H; k++) { ph_text(PAD, y + 10, 260, 1, F_H2 - 2, 40, ALIGN_START); for (int c = 0; c < 4 || (ph_tablet() && PAD + c * (pw + 14 * g) < SB_W); c++) ph_box(PAD + c * (pw + 14 * g), y + 52 * g, pw, ph, 14); y += (52 + 36) * g + ph; } } /* (a tablet: across its width) */
