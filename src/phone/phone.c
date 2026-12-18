@@ -361,8 +361,20 @@ int choices_up(void) { return sheet == &chSheet; }
 static const Scr TABS[3] = { SCR_HOME, SCR_LIB, SCR_DISC }; /* Home, Library, Downloads (Downloads lives in the screen slot Discover had) */
 /* the pill's four places: Home, Library, Downloads, and Search (a layer over the page it is opened on) */
 extern int ph_search_on(void); extern void ph_search_open(void), ph_search_close(void);
-static int pill_at(void) { if (ph_search_on()) return 3; for (int i = 0; i < 3; i++) if (SCR == TABS[i]) return i; return -1; }
-static void tab_act(int i, int b) { (void)b;
+extern int ph_home_filter(void); extern void ph_home_set_filter(int f); /* OUSWISFLIX: Home's kind (0 all, 1 series, 2 films) */
+/* OUSWISFLIX: a phone's bar as Apple's TV app: Home, Movies, Series, My Library in the pill, Search in the last place
+   (Back on an inner page); Downloads and Settings are buttons at Home's top. A tablet keeps the original places. */
+static int atv_bar(void) { return !ph_tablet(); }
+static int pill_at(void) { if (atv_bar()) { if (ph_search_on()) return -1; if (SCR == SCR_HOME) { int f = ph_home_filter(); return f == 2 ? 1 : f == 1 ? 2 : 0; } return SCR == SCR_LIB ? 3 : -1; }
+  if (ph_search_on()) return 3; for (int i = 0; i < 3; i++) if (SCR == TABS[i]) return i; return -1; }
+static void place_go(int i, int b);
+static void tab_act(int i, int b) { if (atv_bar()) { if (ph_search_on()) ph_search_close(); ph_sheet_close();
+    if (i == 3) { if (SCR == SCR_LIB) { if (screens[SCR]->key) screens[SCR]->key(K_CH_UP); } else app_go(SCR_LIB, NULL, 1); return; }
+    int f = i == 1 ? 2 : i == 2 ? 1 : 0; if (SCR == SCR_HOME && ph_home_filter() == f) { if (screens[SCR]->key) screens[SCR]->key(K_CH_UP); return; }
+    if (SCR != SCR_HOME) app_go(SCR_HOME, NULL, 1); ph_home_set_filter(f); return; }
+  place_go(i, b); }
+void ph_go_downloads(void) { if (ph_search_on()) ph_search_close(); ph_sheet_close(); if (SCR != TABS[2]) app_go(TABS[2], NULL, 1); } /* OUSWISFLIX: Home's Downloads button */
+static void place_go(int i, int b) { (void)b;
   if (i == 3) { ph_sheet_close(); ph_search_open(); return; } /* (again: its field and keyboard, as before) */
   if (ph_search_on()) { ph_search_close(); if (SCR != TABS[i]) { ph_sheet_close(); app_go(TABS[i], NULL, 1); } return; } /* (from search: the place, as it was) */
   if (SCR == TABS[i]) { if (screens[SCR]->key) screens[SCR]->key(K_CH_UP); return; } /* the tab again: back to its top */
@@ -373,7 +385,8 @@ static int is_root(void) { return SCR == SCR_HOME || SCR == SCR_DISC || SCR == S
 static void lglass_p(float x, float y, float w, float h, float r, uint32_t tint, float press);
 static float qpDrawAt[2]; static int gmLight; /* the next grab's sharp backdrop made light (the top's strip) */
 static int qpOpen, qpUsed, lastOver = -1; static double qpAt; static Tween qpA; /* the profiles on the fly: held on the profile button, they rise over it */
-static void left_act(int a, int b) { (void)a; (void)b; if (qpUsed) { qpUsed = 0; return; } /* (the hold opened the faces: the lift is not a tap) */ if (is_root()) app_go(SCR_SET, NULL, 0); else app_back(); }
+static void left_act(int a, int b) { (void)a; (void)b; if (qpUsed) { qpUsed = 0; return; } /* (the hold opened the faces: the lift is not a tap) */ if (atv_bar()) { if (ph_search_on() || is_root()) { ph_sheet_close(); ph_search_open(); } else app_back(); return; } if (is_root()) app_go(SCR_SET, NULL, 0); else app_back(); }
+void ph_open_myspace(void) { ph_sheet_close(); if (ph_search_on()) ph_search_close(); if (SCR != SCR_SET) app_go(SCR_SET, NULL, 0); } /* OUSWISFLIX: the face at Home's top: Settings and the profiles */
 static void qp_close(int a, int b) { (void)a; (void)b; qpOpen = 0; tween_to(&qpA, 0, 0.28f, EASE_CSS_EASE); }
 static void qp_pick(int i, int b) { (void)b; const Profile *p = profiles_at(i); qp_close(0, 0); if (!p) return; extern void whos_quick(const char *id); whos_quick(p->id); }
 /* the faces over the profile button: who is watching first, a tap switches (a locked one asks its code on the page).
@@ -743,12 +756,12 @@ static float oxLeftU = 1; /* OUSWISFLIX: 1 the one watching (a place), 0 Back (a
 static void ox_left_draw(float cy, float r, float w) { float c0 = SL[0], u = oxLeftU, x = c0 - w / 2, pk = press_k(x, cy - r, w, 2 * r), k = 1 - 0.12f * pk;
   int lp = F_TINY; float lh = text_line_height(lp), iy = cy - (40 + 4 + lh) / 2; gfx_scale_push(k, k, c0, cy);
   { float ba = 1 - clampf(u / 0.5f, 0, 1); if (ba > 0.01f) { icon_draw_rot("ph_back", c0 - 20, iy, 40, WHITE_A((int)(230 * ba)), -90 * u); text_draw(T("Back"), c0, iy + 44, lp, 600, WHITE_A((int)(200 * ba)), 0, w - 6, ALIGN_CENTER); } }
-  if (u > 0.01f) { const Profile *pp = profiles_on() ? profiles_get(profiles_active()) : NULL; gfx_opacity_push(clampf(u, 0, 1));
-    if (pp) face_draw(pp->seed, pp->pal, c0, iy + 20, 42, NULL, 1); else icon_draw("ph_sliders", c0 - 20, iy, 40, WHITE_A(220));
-    { const char *nm = T("My space"); int fp = (int)ph_fit_px(nm, lp, 600, 0, w - 6); text_draw(nm, c0, iy + 44, fp, 600, WHITE_A(200), 0, w - 6, ALIGN_CENTER); } gfx_opacity_pop(); }
-  { extern const char *update_avail(void); if (update_avail() && is_root()) gfx_circle(c0 + 22, iy + 4, 7, RGB(0x34, 0xc7, 0x59)); }
+  if (u > 0.01f) { int on = ph_search_on(); uint32_t c = on ? WHITE_A(255) : WHITE_A(160); gfx_opacity_push(clampf(u, 0, 1)); /* OUSWISFLIX: Search, the bar's last place (Apple's TV app) */
+    if (on) gfx_rrect(c0 - (2 * r - 12) / 2, cy - r + 6, 2 * r - 12, 2 * r - 12, r - 6, WHITE_A(34));
+    soft_shadow(c0 - 20, iy, 40, 40); icon_draw("ph_search", c0 - 20, iy, 40, c);
+    { const char *nm = T("Search"); int fp = (int)ph_fit_px(nm, lp, on ? 800 : 600, 0, w - 6); text_draw(nm, c0, iy + 44, fp, on ? 800 : 600, c, 0, w - 6, ALIGN_CENTER); } gfx_opacity_pop(); }
   gfx_scale_pop(); hit_act(x, cy - r, w, 2 * r, left_act, 0, 0);
-  { float fx, fy, x0, y0; int held; if (is_root() && profiles_on() && !qpOpen && ph_finger(&fx, &fy, &x0, &y0, &held) && fabsf(x0 - c0) < w / 2 && fabsf(y0 - cy) < r && hypotf(fx - x0, fy - y0) < 24) { if (!qpAt) qpAt = app_now(); else if (app_now() - qpAt > 0.45) { qpAt = 0; qpOpen = 1; qpUsed = 1; tween_to(&qpA, 1, 0.3f, EASE_OUT); pplat_haptic_k(HK_POP, 0.8f); ph_press_cancel(); } } else qpAt = 0; } }
+  { float fx, fy, x0, y0; int held; if (0 && is_root() && profiles_on() && !qpOpen && ph_finger(&fx, &fy, &x0, &y0, &held) && fabsf(x0 - c0) < w / 2 && fabsf(y0 - cy) < r && hypotf(fx - x0, fy - y0) < 24) { if (!qpAt) qpAt = app_now(); else if (app_now() - qpAt > 0.45) { qpAt = 0; qpOpen = 1; qpUsed = 1; tween_to(&qpA, 1, 0.3f, EASE_OUT); pplat_haptic_k(HK_POP, 0.8f); ph_press_cancel(); } } else qpAt = 0; } }
 static void bar_draw_in(void) {
   extern int ph_search_on(void); if (SCR == SCR_LOGIN || !app_splash_done || player_shown()) { CX.seen = 0; side_reset(); return; }
   int tb = ph_tablet(); if (!tb) side_reset(); /* (a phone, or a window made narrow: no sidebar, never left out) */
@@ -838,7 +851,8 @@ static void bar_draw_in(void) {
     if (tb && glassOk == 1 && gmOk) { float u0, v0, u1, v1; glass_uv(hx, hy, hw, hh, &u0, &v0, &u1, &v1); if (lift > 0.01f) gfx_shadow(hx, hy + 10 * lift, hw, hh, hh / 2, 30 * lift, BLACK_A((int)(90 * lift))); gfx_liquid_lens(gm[0].tex, gb[0].tex, hx, hy, hw, hh, hh / 2, (40 + 40 * lift) * 1.75f, pillLight(0.3f * tpk * (1 - fminf(lift, 1)) + 0.16f * fminf(lift, 1)), u0, v0, u1, v1); /* (its light: pressed and held blend into each other, softly; it switched between them at once) */ gfx_rrect(hx, hy, hw, hh, hh / 2, col_alpha(ACC, 0.16f * (1 - 0.6f * lift))); }
     else { gfx_rrect(hx, hy, hw, hh, hh / 2, WHITE_A(34)); gfx_ring(hx, hy, hw, hh, hh / 2, 1.5f, WHITE_A(60)); } if (tabA < 0.999f) gfx_opacity_pop(); }
   { float cx3[4], cw3[4]; for (int i = 0; i < 4; i++) { cx3[i] = SLOT(1 + i) - w / 2; cw3[i] = w; } ph_scrub(px, cy - r, pw, ph, 4, cx3, cw3, tab_set); }
-  static const char *IC[4] = { "ph_home", "ph_lib", "ph_down", "ph_search" }; const char *LB[4] = { T("Home"), T("Library"), T("Downloads"), T("Search") };
+  static const char *IC0[4] = { "ph_home", "ph_lib", "ph_down", "ph_search" }, *ICA[4] = { "ph_home", "ph_film", "ph_tv", "ph_lib" }; const char *LB0[4] = { T("Home"), T("Library"), T("Downloads"), T("Search") }, *LBA[4] = { T("Home"), T("The movies"), T("The series"), T("My Library") };
+  const char *const *IC = atv_bar() ? ICA : IC0; const char *const *LB = atv_bar() ? LBA : LB0; /* OUSWISFLIX: a phone: Apple's TV app's places */
   (void)LB; for (int i = 0; i < 4; i++) { float x = SLOT(1 + i) - w / 2; int at = i == tab; uint32_t c = at ? col_mix(WHITE_A(160), WHITE_A(255), tabA) : WHITE_A(160); float k = 1 - 0.12f * press_k(x, cy - r, w, ph), thv = ph_hover(x, cy - r, w, ph); /* the pointer over a place: its sign and name light up, a soft platter under them (iPadOS's) */
     if (thv > 0.002f) { c = col_mix(c, WHITE_A(255), 0.7f * thv); if (!at) gfx_rrect(x + 6, cy - r + 8, w - 12, ph - 16, (ph - 16) / 2, WHITE_A((int)(22 * thv))); }
     if (swOn && i + 1 == flySlot) k *= 1 + 0.32f * fmaxf(sw, 0); /* the place that took it: its sign pops */
@@ -1064,8 +1078,8 @@ static int key_down(SDL_Keycode sy, int cmd, int sh, int other, int rep) {
   if (cmd) { if (sy == SDLK_w) { if (rep) return 1; if (film) { extern void player_back(void); extern void phone_player_panel_close(void); phone_player_panel_close(); player_back(); return 1; } /* ⌘W: the film, the sheet, the search, the page closes */
       if (sideOpen) side_close(0, 0); else if (qpOpen) qp_close(0, 0); else if (sheet) ph_sheet_close(); else if (ph_search_on()) ph_search_close(); else if (app_overlay || app_can_back()) key_back(); return 1; }
     if (film || !app || rep) return sy == SDLK_f || sy == SDLK_COMMA || (sy >= SDLK_1 && sy <= SDLK_4); /* (the film first: the places wait) */
-    if (sy == SDLK_f) { if (sideOpen) side_close(0, 0); tab_act(3, 0); return 1; } /* search: its field, typing */
-    if (sy >= SDLK_1 && sy <= SDLK_4) { if (sideOpen) side_close(0, 0); tab_set((int)(sy - SDLK_1), 0); return 1; }
+    if (sy == SDLK_f) { if (sideOpen) side_close(0, 0); place_go(3, 0); return 1; } /* search: its field, typing */
+    if (sy >= SDLK_1 && sy <= SDLK_4) { if (sideOpen) side_close(0, 0); { int pi = (int)(sy - SDLK_1); int at = ph_search_on() ? 3 : SCR == TABS[0] ? 0 : SCR == TABS[1] ? 1 : SCR == TABS[2] ? 2 : -1; if (pi != at) place_go(pi, 0); } return 1; } /* (OUSWISFLIX: the original places: Home, Library, Downloads, Search) */
     if (sy == SDLK_COMMA) { if (sideOpen) side_close(0, 0); if (ph_search_on()) ph_search_close(); if (SCR != SCR_SET) { ph_sheet_close(); app_go(SCR_SET, NULL, 0); } return 1; }
     if (sy == SDLK_LEFTBRACKET) { key_back(); return 1; } return 0; }
   if (film) { extern int phone_player_hwkey(int sym, int shift); if (sy == SDLK_ESCAPE) { if (!rep) { app_key(K_BACK, 1, 0); app_key(K_BACK, 0, 0); } return 1; } return phone_player_hwkey((int)sy, sh); } /* (Esc: a panel, then the film) */

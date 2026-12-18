@@ -54,7 +54,8 @@ const char *ph_home_backdrop(char *out, size_t cap) { out[0] = 0; if (!F.n) retu
 /* the titles of the spotlight, for Appearance's preview of "from the logo / artwork": i-th one's id, backdrop, logo, poster and name; the count */
 int ph_home_demo(int i, Item *out, char *bg, size_t cap) { if (!F.n) return 0; i %= F.n; const Item *hi = &F.it[i]; const cJSON *hm = sb_meta_cached(hi->type, hi->id); Item full; if (hm) { sb_fill_item(&full, hm, hi->type); if (!full.poster[0]) snprintf(full.poster, sizeof full.poster, "%s", hi->poster); } else full = *hi;
   *out = full; const char *b = sb_bg_mid(&full, bg, cap); if (b != bg) snprintf(bg, cap, "%s", b ? b : ""); return F.n; }
-static uint32_t disc_page(void) { return col_mix(PAGE | 0xff000000u, ACC | 0xff000000u, 0.18f); } /* Discover's page: tinted by the shown title's colour */
+static int nf_on(void);
+static uint32_t disc_page(void) { if (nf_on()) return 0xff000000u; /* (OUSWISFLIX: black, as Apple's TV app) */ return col_mix(PAGE | 0xff000000u, ACC | 0xff000000u, 0.18f); } /* Discover's page: tinted by the shown title's colour */
 /* Series or Movies chosen (or All again): the spotlight's titles change; the picture shown stays until the new one's is
    in, then the new one comes over it, its words with it (no empty box, nothing popping in) */
 static char swOld[600]; static double swReadyAt; static int swOn;
@@ -206,11 +207,15 @@ static void face_act(int a, int b) { (void)a; (void)b; pplat_haptic_k(HK_TICK, 0
    name, logo or picture: the app's own mark, and the titles' own art. A tablet, or a phone sideways: as before. ---- */
 static int nf_on(void) { return !ph_tablet() && SB_W < SB_H; }
 #define NF_HDR 100.0f   /* the mark, the name and the buttons */
-#define NF_CHIPS 84.0f  /* the chips under them */
+#define NF_CHIPS 0.0f  /* (OUSWISFLIX: Apple's TV app look: no chips; Movies and Series are places of the bar) */
 float ph_status_top(void);
 static float nf_top(void) { return ph_status_top() + NF_HDR + NF_CHIPS; }
 static void nf_tv(int a, int b2) { (void)a; (void)b2; cast_open(); }
-static void nf_dl(int a, int b2) { (void)a; (void)b2; extern void ph_tab_go(int i); ph_tab_go(2); }
+static void nf_dl(int a, int b2) { (void)a; (void)b2; extern void ph_go_downloads(void); ph_go_downloads(); }
+static void nf_me(int a, int b2) { (void)a; (void)b2; extern void ph_open_myspace(void); ph_open_myspace(); }
+/* OUSWISFLIX: the bar's Movies and Series: Home with that kind only (0 all, 1 series, 2 films) */
+int ph_home_filter(void) { return B[0].filter; }
+void ph_home_set_filter(int f) { Board *b = &B[0]; if (b->filter == f) return; b->swDir = f > b->filter ? 1 : -1; b->filter = f; timer_start(&b->sw, 0.34f); scroll_top(&b->v); }
 static void nf_act(int a, int b2) { (void)b2; if (!F.n) return; const Item *it = &F.it[0]; Item c = *it;
   if (a == 1) { if (!strcmp(c.type, "series")) { DetailParams p; memset(&p, 0, sizeof p); p.it = c; p.openStreams = 1; app_go(SCR_DETAIL, &p, 0); } else ph_streams_show(&c, c.id, NULL); }
   else if (a == 2) { lib_toggle(&c); toast(lib_has(c.id) ? T("Added to Library") : T("Removed from Library"), 1600, NULL); app_refresh_boards(); }
@@ -266,16 +271,18 @@ static void nf_header(Board *b) {
   hit_shield(0, 0, SB_W, top);
   float cy = ph_status_top() + NF_HDR / 2, wh = 40, ms = ox_wordmark_red(0, 0, wh, 0); /* OUSWISFLIX: the red name, where the mark was */
   ox_wordmark_red(PAD, cy - wh / 2, wh, 1); /* (a picture keeps its way round on a mirrored page) */
-  text_draw(T("Home"), PAD + ms + 18, cy - text_line_height(F_H2 + 4) / 2.0f, F_H2 + 4, 800, WHITE_A(250), -0.3f, SB_W - 2 * PAD - ms - 18 - 180, ALIGN_LEFT);
-  /* the buttons: the TV (dim with none around, lit when connected) and Downloads */
-  { float bs = 64, x2 = SB_W - PAD - bs, x1 = x2 - bs - 16; int cs = cast_icon_state();
+  if (b->filter) { const char *pn = b->filter == 2 ? T("The movies") : T("The series"); text_draw(pn, PAD + ms + 18, cy - text_line_height(F_H2 + 2) / 2.0f, F_H2 + 2, 800, WHITE_A(250), -0.3f, SB_W - 2 * PAD - ms - 18 - 4 * 76, ALIGN_LEFT); }
+  /* the buttons: who is watching (Settings and the profiles), Downloads, the TV, the categories */
+  { float bs = 64, xf = SB_W - PAD - bs, x2 = xf - bs - 12, x1 = x2 - bs - 12, xc = x1 - bs - 12; int cs = cast_icon_state();
+    { float pk = press_k(xf, cy - bs / 2, bs, bs), sc = 1 - 0.08f * pk; const Profile *pp = profiles_on() ? profiles_get(profiles_active()) : NULL; gfx_scale_push(sc, sc, xf + bs / 2, cy);
+      if (pp) { face_draw(pp->seed, pp->pal, xf + bs / 2, cy, 52, NULL, 1); gfx_ring(xf + bs / 2 - 26, cy - 26, 52, 52, 26, 1.5f, WHITE_A(60)); } else { gfx_circle(xf + bs / 2, cy, 26, WHITE_A(30)); icon_draw("ph_user", xf + bs / 2 - 18, cy - 18, 36, WHITE_A(235)); }
+      { extern const char *update_avail(void); if (update_avail()) gfx_circle(xf + bs - 10, cy - 22, 7, RGB(0x34, 0xc7, 0x59)); } gfx_scale_pop(); hit_act(xf, cy - bs / 2, bs, bs, nf_me, 0, 0); }
+    if (b->n) { float pk = press_k(xc, cy - bs / 2, bs, bs); if (pk > 0) gfx_circle(xc + bs / 2, cy, bs / 2, WHITE_A((int)(40 * pk))); icon_draw("similar", xc + 14, cy - 18, 36, WHITE_A(235)); hit_act(xc, cy - bs / 2, bs, bs, cats_act, 0, 0); }
     float p1 = press_k(x1, cy - bs / 2, bs, bs), p2 = press_k(x2, cy - bs / 2, bs, bs);
     if (p1 > 0) gfx_circle(x1 + bs / 2, cy, bs / 2, WHITE_A((int)(40 * p1))); if (p2 > 0) gfx_circle(x2 + bs / 2, cy, bs / 2, WHITE_A((int)(40 * p2)));
     icon_draw(cs == 3 ? "ph_cast_on" : "ph_cast", x1 + 14, cy - 18, 36, cs == 0 ? WHITE_A(150) : WHITE_A(245)); hit_act(x1, cy - bs / 2, bs, bs, nf_tv, 0, 0);
     icon_draw("ph_down", x2 + 14, cy - 18, 36, WHITE_A(245)); if (ph_dl_active()) gfx_circle(x2 + bs - 12, cy - 18, 8, ACC2 | 0xff000000u); hit_act(x2, cy - bs / 2, bs, bs, nf_dl, 0, 0); }
-  /* the chips */
-  { float y = ph_status_top() + NF_HDR + 6, x = PAD; x += nf_chip(x, y, T("Series"), b->filter == 1, 0, filter_act, 1) + 14; x += nf_chip(x, y, T("Movies"), b->filter == 2, 0, filter_act, 2) + 14;
-    if (b->n) nf_chip(x, y, T("Categories"), 0, 1, cats_act, 0); } }
+  (void)nf_chip; (void)filter_act; }
 
 static void draw(void) {
   Board *b = me(); int disc = 1; float in = ease_apply(EASE_OUT, timer_x(&b->in));
@@ -283,7 +290,7 @@ static void draw(void) {
   /* Home: the cover of one title across the top (under the status bar), its logo, its genres, Play and My List on it;
      Discover: its rows from the top. No wordmark: the page is the content. */
   float y = -b->v.pos; int nf = nf_on(); /* OUSWISFLIX: the Netflix layout (a phone upright) */
-  if (nf) { y += nf_top(); nf_tint(y - nf_top(), SB_W * 1.7f); } else if (disc) gfx_rect(0, 0, SB_W, SB_H, disc_page()); /* the page in the shown title's colour */
+  if (nf) { gfx_rect(0, 0, SB_W, SB_H, 0xff000000u); (void)nf_tint; (void)nf_banner; } else if (disc) gfx_rect(0, 0, SB_W, SB_H, disc_page()); /* (OUSWISFLIX: black, as Apple's TV app; the spotlight from the very top) */ /* the page in the shown title's colour */
   if (!nf) { static Tween allT; static int seen; if (!seen) { seen = 1; tween_set(&allT, b->filter != 0); } /* the All chip: grows in beside Series when one is chosen, shrinks away (lit, as chosen) when All is */
     tween_to(&allT, b->filter != 0 ? 1 : 0, 0.3f, EASE_WEB); tween_tick(&allT, phDt);
     fAll = b->filter != 0 || allT.v > 0.01f; ctx_row(ctx_act); if (fAll) ctx_add_k(T("All"), b->filter == 0, allT.v); }
@@ -315,7 +322,7 @@ static void draw(void) {
     y += hh + 30; }
   else { int ready = 0, total = 0; for (int i = 0; i < b->n; i++) { total++; ready += b->rows[i].got; }
     { static int fWas; if (fWas != b->filter) { fWas = b->filter; feat_switch(); } } /* (another choice: the spotlight's titles taken again, of that kind) */
-    if (!F.n && (ready >= 2 || (total && ready == total))) feat_from_rows(b); y += nf ? nf_banner(y + 8) + 8 : feat_draw(y) + 24; } /* the spotlight across the top, from the first rows that came (OUSWISFLIX: one title in its card) */
+    if (!F.n && (ready >= 2 || (total && ready == total))) feat_from_rows(b); y += feat_draw(y) + 24; } /* (OUSWISFLIX: the spotlight across the page, as Apple's TV app's) */ /* the spotlight across the top, from the first rows that came (OUSWISFLIX: one title in its card) */
   float sk = b->sw.on ? ease_apply(EASE_OUT, timer_x(&b->sw)) : 1; gfx_opacity_push((0.3f + 0.7f * in) * (0.2f + 0.8f * sk)); gfx_offset_push(110 * b->swDir * (1 - sk), 0);
   if (b->ordKey != lay_key()) home_order(b); /* (the order changed: Settings, another device, a switch of profile) */
   int waiting = 0;

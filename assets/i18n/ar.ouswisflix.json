@@ -107,5 +107,8 @@
  "The addon refused (the server answered {n}).": "رفضت الإضافة الطلب (ردّ الخادم {n}).",
  "The addon's answer could not be read.": "تعذّرت قراءة ردّ الإضافة.",
  "No answer from the addon ({n} s).": "ما ردّت الإضافة (انتظرنا {n} ثانية).",
- "Asked for:": "الرقم المطلوب:"
+ "Asked for:": "الرقم المطلوب:",
+ "The movies": "الأفلام",
+ "The series": "المسلسلات",
+ "My Library": "مكتبتي"
 }
