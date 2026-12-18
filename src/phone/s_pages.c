@@ -533,7 +533,7 @@ enum { NQG = sizeof QG / sizeof QG[0] };
 static int qKind; /* the results' chip: 0 All, 1 Movies, 2 Series */
 static int qGenre = -1; /* a kind's page open (its index in QG), 99 a Home row's, or -1 */ static char qPageName[200];
 static char qgPic[16][512]; static int qgAsked; /* each kind's tile: a backdrop of one of its titles */
-static void qg_pic_got(ItemList *l, int cached, void *ud) { (void)cached; int i = (int)(uintptr_t)ud; if (l) { for (int k = 0; k < l->n && i >= 0 && i < 16; k++) { const char *b = l->items[k].background[0] ? l->items[k].background : l->items[k].poster; if (*b) { snprintf(qgPic[i], sizeof qgPic[i], "%s", b); break; } } itemlist_free(l); } }
+static void qg_pic_got(ItemList *l, int cached, void *ud) { (void)cached; int i = (int)(uintptr_t)ud; if (l) { for (int k = 0; k < l->n && i >= 0 && i < 16; k++) { const char *b = l->items[k].background[0] ? l->items[k].background : l->items[k].poster; if (!*b) continue; int used = 0; for (int j = 0; j < 16; j++) if (j != i && !strcmp(qgPic[j], b)) used = 1; if (used && k + 1 < l->n) continue; /* (a picture no other kind has: the most popular titles sit in many kinds) */ snprintf(qgPic[i], sizeof qgPic[i], "%s", b); break; } itemlist_free(l); } }
 static void qg_act(int i, int b) { (void)b; if (i < 0 || i >= NQG) return; pplat_haptic_k(HK_TICK, 0.5f); qGenre = i; Q.v.pos = 0;
   for (int k = 0; k < Q.nd; k++) itemlist_clear(&Q.res[k]); Q.gen++; Q.nsug = 0; snprintf(Q.q, sizeof Q.q, "%s", QG[i].ar); qE.len = (int)strlen(Q.q); qE.cur = qE.anc = qE.len; Q.asked = Q.sugAsked = 1; Q.editing = 0; phone_keyboard(0);
   int n = sb_disc_defs_f(Q.defs, MAXQ / 2, "movie", QG[i].g); n += sb_disc_defs_f(Q.defs + n, MAXQ - n, "series", QG[i].g); Q.nd = n; Q.got = 0; qKind = 0;

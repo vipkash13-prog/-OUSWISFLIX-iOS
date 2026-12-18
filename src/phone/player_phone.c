@@ -160,7 +160,8 @@ static void a_zap(int sd, int b) { (void)b; keep(); live_zap(sd > 0 ? 1 : -1); p
 static void a_todl(int a, int b) { (void)a; (void)b; player_back(); app_go(SCR_DISC, NULL, 1); }
 #define TOPY (74.0f + PM())
 #define TOPR 48.0f
-#define DLX (SB_W - 436 - PM())
+static float closeX(void) { float ph_safe_side(int right); float cxr = 48 + PM(), sr = ph_safe_side(1); if (sr > cxr - 20) cxr = sr + 20; return SB_W - cxr - TOPR; } /* OUSWISFLIX: the close button's middle, in the right corner clear of the notch; the capsule's buttons to its left */
+#define DLX (closeX() - 340)
 /* the download button held: it opens into a card with everything about the download (how far, how much, how fast,
    how long left, its peers); a tap on the card folds it back; a tap on the button pauses or goes on */
 static void a_dlfold(int a, int b) { (void)a; (void)b; dlOpen = 0; keep(); pplat_haptic_k(HK_TICK, 0.5f); }
@@ -555,9 +556,9 @@ static void notice_draw(float osd) {
 /* ---- the frame ---- */
 #define TOPY (74.0f + PM())
 #define TOPR 48.0f
-#define LOCKX (SB_W - 320 - PM())
-#define TVX (SB_W - 204 - PM()) /* (OUSWISFLIX: the close button has the corner, as Apple's TV app) */
-#define DLX (SB_W - 436 - PM())
+#define LOCKX (closeX() - 224)
+#define TVX (closeX() - 108) /* (OUSWISFLIX: the close button has the corner, as Apple's TV app) */
+#define DLX (closeX() - 340)
 static float dlSlotL; /* the left edge of what is in the download's place this frame (0: nothing there) */
 #if defined(SB_IOS) || defined(SB_MAC)
 /* ---- iOS: AirPlay and the other screen (src/phone/ios/air_ios.m; the Mac preview fakes them with SB_AIRPLAY). The
@@ -635,8 +636,8 @@ static SbRect promptR[2]; static int promptN;
 static void prompt_draw(float osd) {
   static Tween prA; static char l0[48], l1[48]; static int kk; static float fill = -1; const char *b0, *b1; float f;
   int k = player_prompt(&b0, &b1, &f); if (k) { kk = k; snprintf(l0, sizeof l0, "%s", b0); snprintf(l1, sizeof l1, "%s", b1); fill = f; }
-  tween_to(&prA, k && !panel && !locked ? 1 : 0, 0.32f, EASE_WEB); tween_tick(&prA, phDt); promptN = 0; float a = prA.v; if (a <= 0.01f) return;
-  float h = 84, y = (SB_H - 44 - PM() - h) + (barY() - 70 - h - (SB_H - 44 - PM() - h)) * osd, right = SB_W - 40 - PM() + (1 - a) * 120; gfx_opacity_push(a);
+  tween_to(&prA, k && !panel && !locked && !infoOpen ? 1 : 0, 0.32f, EASE_WEB); tween_tick(&prA, phDt); promptN = 0; float a = prA.v; if (a <= 0.01f) return;
+  float h = 84, y = (SB_H - 44 - PM() - h) + (barY() - 154 - h - (SB_H - 44 - PM() - h)) * osd, right = SB_W - 40 - PM() + (1 - a) * 120; gfx_opacity_push(a);
   int nb = kk == 3 && l1[0] ? 2 : 1; for (int i = nb - 1; i >= 0; i--) { const char *l = i == 0 ? l0 : l1; int main = nb == 1 || i == 1; float tw = text_width(l, 28, 800, 0), w = tw + 56 + (main ? 52 : 0), x = right - w;
     float pk = ppress(x, y, w, h), sc = 1 - 0.05f * pk; gfx_scale_push(sc, sc, x + w / 2, y + h / 2);
     if (main) { gfx_shadow(x, y + 6, w, h, h / 2, 24, BLACK_A(120)); gfx_rrect(x, y, w, h, h / 2, WHITE_A(242)); float fl = (nb == 1 || i == 1) ? fill : -1; if (fl >= 0) { gfx_clip_push(x, y, w * fl, h); gfx_rrect(x, y, w, h, h / 2, col_alpha(ACC2 | 0xff000000u, 0.35f)); gfx_clip_pop(); } /* it fills up: then it acts */
@@ -661,7 +662,7 @@ static void marks_credits_draw(float osd) {
   float t = mkPicked ? (float)(app_now() - mkAt) : 0; int cur = have ? taste_mark(it.id) : TASTE_NONE;
   int want = have && player_credits_now() && !panel && !locked && ((cur == TASTE_NONE && !mkPicked) || (mkPicked && t < 1.9f));
   tween_to(&mA, want ? 1 : 0, want ? 0.32f : 0.4f, EASE_WEB); tween_tick(&mA, phDt); float a = mA.v; if (a <= 0.01f) return;
-  float h = 84, y = (SB_H - 44 - PM() - h) + (barY() - 70 - h - (SB_H - 44 - PM() - h)) * osd, d = 66, gap = 8, pad = 9, right = SB_W - 40 - PM() + (1 - a) * (mkPicked ? 0 : 120);
+  float h = 84, y = (SB_H - 44 - PM() - h) + (barY() - 154 - h - (SB_H - 44 - PM() - h)) * osd, d = 66, gap = 8, pad = 9, right = SB_W - 40 - PM() + (1 - a) * (mkPicked ? 0 : 120);
   if (promptN > 0) y -= h + 16; /* (over the credits' buttons, right edges in line, the same height and glass: one column) */
   /* picked: the others go, the bar closes round the one picked, its word comes in beside it */
   int pi = -1; for (int k = 0; k < 3; k++) if (mkPicked && MKC[k] == mkMark) pi = k;
@@ -692,7 +693,7 @@ static void info_card(void) { tween_to(&infoCardA, infoOpen && ui_on() && !panel
   const cJSON *hm = sb_meta_cached(player_title_type(), player_title_id()); const char *d = js_str(hm, "description", ""); char f[300]; player_facts(f, sizeof f);
   float w = fminf(SB_W * 0.62f, 1300), y = TOPY + TOPR + 24, h = barY() - 70 - y, x = SB_W - 44 - PM() - w; if (h < 220) h = 220; gfx_opacity_push(k); pglass(x, y, w, h, 34, BLACK_A(150), BLACK_A(200), 0, 0); gfx_ring(x, y, w, h, 34, 1.5f, WHITE_A(40));
   float tx = x + w - 34; text_draw(player_name(), tx, y + 26, 40, 800, WHITE_A(250), -0.3f, w - 360, ALIGN_RIGHT); if (f[0]) text_draw(f, tx, y + 80, 26, 600, WHITE_A(190), 0, w - 360, ALIGN_RIGHT);
-  if (*d) text_draw_wrapped(d, tx, y + 122, w - 360, 4, 26, 500, WHITE_A(225), 0, ALIGN_END, 36);
+  if (*d) text_draw_wrapped(d, tx - (w - 360), y + 122, w - 360, 4, 26, 500, WHITE_A(225), 0, ALIGN_RIGHT, 36); /* (x: the box's left edge) */
   float bx = x + 30, bw = 280, bh = 70, by = y + h / 2 - bh / 2; pglass(bx, by, bw, bh, bh / 2, WHITE_A(36), WHITE_A(60), 0, ppress(bx, by, bw, bh)); gfx_ring(bx, by, bw, bh, bh / 2, 1.5f, WHITE_A(50));
   icon_draw("p_play", bx + 26, by + bh / 2 - 18, 36, WHITE_A(240)); text_draw(T("From the start"), bx + 74, by + bh / 2 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(245), 0, bw - 90, ALIGN_LEFT); phit(bx, by, bw, bh, a_restart, 0, 0);
   gfx_opacity_pop(); }
@@ -739,7 +740,7 @@ void phone_player_draw(void) {
     /* the top: slides up as it goes */
     gfx_offset_push(0, -(1 - a) * 150); gfx_opacity_push(1 - seekK.v);
     gfx_rrect(SB_W / 2 - 36, 14, 72, 8, 4, WHITE_A(130)); /* a handle at the top: a swipe down closes it */
-    { float ph_safe_side(int right); float cxr = 48 + PM(), sr = ph_safe_side(1); if (sr > cxr - 20) cxr = sr + 20; circle(SB_W - cxr - TOPR, TOPY, TOPR, "ph_x", 0, a_leave, 0); } /* OUSWISFLIX: close, in the right corner, as Apple's TV app in Arabic */
+    circle(closeX(), TOPY, TOPR, "ph_x", 0, a_leave, 0); /* OUSWISFLIX: close, in the right corner, as Apple's TV app in Arabic */
     ox_bottom_title(); /* (its names at the bottom right, over the bar) */
     { static float capL; float cl = capL > 0 ? capL : DLX - TOPR; if (!dlOpen && dlOpenT.v < 0.05f) { float cx0 = cl - 14, cw = TVX + TOPR + 14 - cx0; pglass(cx0, TOPY - TOPR, cw, 2 * TOPR, TOPR, BLACK_A(62), BLACK_A(115), 0, 0); gfx_ring(cx0, TOPY - TOPR, cw, 2 * TOPR, TOPR, 1.5f, WHITE_A(40)); } /* OUSWISFLIX: one glass capsule for the right buttons, as Apple's TV app */
       capL = airL > 0 ? airL : DLX - TOPR; }
