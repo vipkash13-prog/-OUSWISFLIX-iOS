@@ -17,13 +17,13 @@ echo "== phone preview (mac)"; KEYS="$PRIV/keys.env" bash "$ROOT/tools/phone/bui
 # one run: its pictures at the frames asked (60 a second), its scripted taps and scrolls (layout units: 720 wide)
 shoot() { # name seconds script shots
   local name="$1" secs="$2" script="$3" shots="$4"
-  ( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=393x852 SB_DENSITY=2 SB_INSETS=118,68 SB_ALARM="$secs" \
+  ( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=393x852 SB_DENSITY=2 SB_INSETS=59,34 SB_ALARM="$secs" \
       SB_SCRIPT="$script" SB_SHOTS="$shots" ./build/phone-mac/stremioorigin-phone > "$OUT/$name.log" 2>&1 ) || true
   echo "== $name: $(ls "$OUT" | grep -c png) pictures so far"; }
 # (the build machine draws without a graphics card: about 3 frames a second, so the frames below are ~0.33 s each;
 #  the pictures come from the network by the clock, so they are in long before frame 90)
 # Home: its top, scrolled to its rows, back up; a tap on its big card: the title's page, then scrolled
 shoot home 170 "95:mwheel 360 900 0 -6,128:mwheel 360 900 0 14,150:mclick 360 600,190:mwheel 360 900 0 -6" "90:$OUT/1-home.png,125:$OUT/2-home-rows.png,185:$OUT/3-title.png,220:$OUT/4-title-down.png"
-# the bar's other places (taps where they are drawn: right to left, Home at the right)
-shoot tabs 120 "80:mclick 415 1365,125:mclick 302 1365,170:mclick 190 1365" "120:$OUT/5-library.png,165:$OUT/6-downloads.png,210:$OUT/7-search.png"
+# the bar's other places and Settings, by the keyboard's shortcuts (as an iPad with a keyboard: ⌘2, ⌘3, ⌘F, ⌘,)
+shoot tabs 150 "80:key cmd+2,125:key cmd+3,170:key cmd+f,215:key cmd+w,225:key cmd+comma" "120:$OUT/5-library.png,165:$OUT/6-downloads.png,210:$OUT/7-search.png,260:$OUT/8-settings.png"
 ls -l "$OUT"
