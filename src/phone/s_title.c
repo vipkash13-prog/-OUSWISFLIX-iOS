@@ -287,7 +287,7 @@ static float ep_draw(int k, float x, float y, float cw, float ch) {
       gfx_circle(px + 19, py + ph / 2, 4.5f, ACC2); text_draw(u, px + 32, py + ph / 2 - text_line_height(F_TINY) / 2.0f, F_TINY, 700, WHITE_A(245), 0.2f, 0, ALIGN_LEFT); }
 
     if (D.watched && D.watched[e - D.eps]) { gfx_circle(x + tw - 22, y + 22, 16, ACC); icon_draw("check", x + tw - 32, y + 12, 20, ACC_FG); }
-    CwInfo eci; if (lib_cw_info(&D.it, &eci) && !strcmp(eci.vid, e->id) && eci.pct > 0.01f) { gfx_rrect(x + 10, y + th - 12, tw - 20, 5, 2.5f, WHITE_A(80)); gfx_rrect(x + 10, y + th - 12, (tw - 20) * eci.pct, 5, 2.5f, RGB(0xe5, 0x09, 0x14)); } /* OUSWISFLIX: red */
+    CwInfo eci; if (lib_cw_info(&D.it, &eci) && !strcmp(eci.vid, e->id) && eci.pct > 0.01f) { gfx_rrect(x + 10, y + th - 12, tw - 20, 5, 2.5f, WHITE_A(80)); gfx_rrect(x + 10, y + th - 12, (tw - 20) * eci.pct, 5, 2.5f, WHITE_A(245)); } /* OUSWISFLIX: red */
     char nm[300]; snprintf(nm, sizeof nm, "%d. %s", e->ep, e->name[0] ? e->name : T("Episode"));
     nl = text_draw_wrapped(nm, tx, ty, (card ? x + cw : SB_W - PAD) - tx - 70, 2, fb, 700, TXT, 0, ALIGN_START, lh);
     if (e->date[0]) text_draw(e->date, tx, ty + 4 + nl * lh, ft, 500, WHITE_A(120), 0, 0, ALIGN_START);
@@ -403,7 +403,7 @@ static void draw(void) { ph_fly_ready(&D.it); title_loc();
         gfx_rrect(bx, by, pw, bh, bh / 2, WHITE_A(245)); uint32_t c = RGB(14, 12, 20); const char *lab = lb[0];
         float tw = text_width(lab, F_BODY - 1, 800, 0), gx = bx + pw / 2 - (40 + 14 + tw) / 2; icon_draw(ic[0], gx, by + bh / 2 - 20, 40, c);
         text_draw(lab, gx + 54, by + bh / 2 - text_line_height(F_BODY - 1) / 2.0f, F_BODY - 1, 800, c, 0, pw - 80, ALIGN_LEFT);
-        if (resume) { float pw2 = pw * 0.5f, px2 = bx + pw / 2 - pw2 / 2; gfx_rrect(px2, by + bh - 12, pw2, 4, 2, BLACK_A(40)); gfx_rrect(px2, by + bh - 12, pw2 * ci.pct, 4, 2, RGB(0xe5, 0x09, 0x14)); }
+        if (resume) { float pw2 = pw * 0.5f, px2 = bx + pw / 2 - pw2 / 2; gfx_rrect(px2, by + bh - 12, pw2, 4, 2, BLACK_A(40)); gfx_rrect(px2, by + bh - 12, pw2 * ci.pct, 4, 2, WHITE_A(245)); }
         if (!D.gotMeta && D.openStreams) spinner(bx + pw - 34, by + bh / 2, 12);
         { static double hs0; float pr; if (best_on() && held_long(bx, by, pw, bh, &hs0, &pr)) open_streams_for_play(); else pr = 0; mainHold = hold_ended() ? 0 : pr;
           if (pr > 0) { float e = pr * pr * (3 - 2 * pr), o = 3 + 3 * e; gfx_ring(bx - o, by - o, pw + 2 * o, bh + 2 * o, bh / 2 + o, 2.5f + 1.5f * e, col_alpha(ACC | 0xff000000u, 0.35f + 0.65f * e)); } }
@@ -434,7 +434,7 @@ static void draw(void) { ph_fly_ready(&D.it); title_loc();
         if (ok < 0.99f) icon_draw_rot(offI, icx, icy, 40, col_alpha(c, 1 - ok), 90 * ok); if (ok > 0.01f) icon_draw_rot(onI, icx, icy, 40, col_alpha(c, ok), -90 * (1 - ok)); gfx_scale_pop(); }
       else if (bare) icon_draw(ic[i], icx, icy, 40, c);
       if (!bare) { if (i != 2 && i != 4) icon_draw(ic[i], icx, icy, 40, c); text_draw(lb[i], x + 24 + 40 + 12, y + h / 2 - text_line_height(F_SMALL + 1) / 2.0f, F_SMALL + 1, 800, c, 0, 0, ALIGN_LEFT); }
-      if (main && resume) { float bw = (w - 48) * 0.5f, bx = x + w / 2 - bw / 2; gfx_rrect(bx, y + h - 12, bw, 4, 2, BLACK_A(40)); gfx_rrect(bx, y + h - 12, bw * ci.pct, 4, 2, RGB(0xe5, 0x09, 0x14)); } /* how far, inside the pill */
+      if (main && resume) { float bw = (w - 48) * 0.5f, bx = x + w / 2 - bw / 2; gfx_rrect(bx, y + h - 12, bw, 4, 2, BLACK_A(40)); gfx_rrect(bx, y + h - 12, bw * ci.pct, 4, 2, WHITE_A(245)); } /* how far, inside the pill */
       if (main && !D.gotMeta && D.openStreams) spinner(x + w - 26, y + h / 2, 12);
       if (main && best_on()) { static double hs; float pr; if (held_long(x, y, w, h, &hs, &pr)) open_streams_for_play(); mainHold = hold_ended() ? 0 : pr; /* best fit on: held, the streams */
         if (pr > 0) { float e = pr * pr * (3 - 2 * pr), o = 4 + 3 * e; gfx_ring(x - o, y - o, w + 2 * o, h + 2 * o, h / 2 + o, 2.5f + 1.5f * e, col_alpha(ACC | 0xff000000u, 0.35f + 0.65f * e)); } } /* (held: the theme's outline comes round it as it swells) */

@@ -181,6 +181,9 @@ static float lum_of(uint32_t c) {
 }
 static uint32_t fg_on(uint32_t a, uint32_t b) { float L = (lum_of(a) + lum_of(b)) / 2; return (1.05f / (L + 0.05f)) >= ((L + 0.05f) / 0.05f) ? 0xffffffffu : 0xff14111cu; }
 static void set_accent(const uint32_t c[4]) {
+#ifdef SB_PHONE
+  { static const uint32_t WHITE4[4] = { 0xf2f2f4, 0xffffff, 0xffffff, 0xc8c8cc }; c = WHITE4; } /* OUSWISFLIX: as Apple's TV app, no colour of a title's: white lines, buttons and marks (text on them dark) */
+#endif
   uint32_t to[5] = { 0xff000000u | c[0], 0xff000000u | c[1], 0xff000000u | c[2], 0xff000000u | c[3], fg_on(c[0], c[1]) };
   if (accSet && to[0] == accTo[0]) return;
   if (accSet) { for (int i = 0; i < 5; i++) accFrom[i] = col_mix(accFrom[i], accTo[i], accFade.on ? timer_x(&accFade) : 1); timer_start(&accFade, accDur); } /* a new colour fades in, never snaps */

@@ -236,5 +236,6 @@ int   pplat_progress(char *key, int cap, double *pos, double *dur, int *state);
 /* OUSWISFLIX: its mark and name (src/phone/ouswisflix.c) */
 void ox_mark(float x, float y, float s, float r);
 float ox_wordmark(float x, float y, float h, int draw);
+void ph_search_genre(int i); void ph_open_row(const CatalogDef *d, const char *title); int ph_qg_count(void); const char *ph_qg_name(int i); const char *ph_qg_pic(int i); uint32_t ph_qg_col(int i, int which); /* OUSWISFLIX: the kinds (Search's tiles, Home's row) */
 float ox_wordmark_red(float x, float y, float h, int draw); /* OUSWISFLIX: the red name, Home's top */
 #endif

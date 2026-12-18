@@ -742,6 +742,15 @@ static void item_from_lib(Item *out, const cJSON *l) {
   const char *vid = js_str(s, "video_id", ""); copy_str(out->videoId, sizeof out->videoId, *vid ? vid : out->id);
   double d = js_num(s, "duration", 0), t = js_num(s, "timeOffset", 0); out->progress = d > 0 ? (float)(t / d) : 0; out->left = d > 0 ? (float)((d - t) / 60000.0) : 0;
 }
+/* OUSWISFLIX: the titles watched lately (finished ones too), newest first: Home's "Recently watched" */
+typedef struct { const cJSON *it; double at; } RecPick;
+static int cmp_rec(const void *a, const void *b) { double x = ((const RecPick *)a)->at, y = ((const RecPick *)b)->at; return x < y ? 1 : x > y ? -1 : 0; }
+static double lib_last_ms(const cJSON *l);
+int lib_recent_items(ItemList *out, int max) { cJSON *lib = lib_arr(); int cap = cJSON_GetArraySize(lib), n = 0; const cJSON *it; RecPick *p = calloc((size_t)(cap ? cap : 1), sizeof *p);
+  out->items = calloc((size_t)(max > 0 ? max : 1), sizeof(Item)); out->n = 0; out->total = 0; if (!p || !out->items) { free(p); return 0; }
+  cJSON_ArrayForEach(it, lib) { const char *ty = js_str(it, "type", ""); if (!strcmp(ty, "other") || !strcmp(ty, "tv") || !strcmp(ty, "channel") || !js_str(it, "name", "")[0]) continue;
+    double at = lib_last_ms(it); if (at <= 0) continue; p[n].it = it; p[n].at = at; n++; }
+  qsort(p, (size_t)n, sizeof *p, cmp_rec); for (int i = 0; i < n && out->n < max; i++) item_from_lib(&out->items[out->n++], p[i].it); free(p); return out->n; }
 /* Continue Watching, as the official apps make it: what is part watched, and the series with an episode out since
    they were last watched; ordered by when each last moved (a new episode: when it came out), at most 100 */
 typedef struct { cJSON *it; double at; int newEp; char vid[SB_VID]; const TwPlay *tw; } CwPick; /* tw: Trakt's paused position, when it is the newer (it NULL: Trakt's alone) */

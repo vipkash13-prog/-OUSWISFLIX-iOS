@@ -81,6 +81,7 @@ static void sort_act(int a, int b) { (void)a; (void)b; const char *o[4]; for (in
 static void lib_focus(int a, int i) { (void)a; L.fi = i; if (i >= 0 && i < L.shown.n) { accent_tint_fetch(L.shown.items[i].id, L.shown.items[i].poster, L.shown.items[i].logo); ph_logo_ahead(&L.shown.items[i]); } }
 static void lib_enter(const void *p) { (void)p; bg_clear(); extern int app_entered_by_swipe; if (!app_entered_by_swipe || !L.all || L.lib != lib_version()) lib_build(); L.sw.on = 0; } /* (swiped to: already built and on screen as it is) */
 static void lib_tick(float dt) { timer_tick(&L.sw, dt); if (L.lib != lib_version()) lib_build(); else if (L.all) lib_colls(); }
+static void lib_dl_act(int a, int b) { (void)a; (void)b; extern void ph_go_downloads(void); ph_go_downloads(); }
 static void lib_draw(void) {
   if (!L.all || L.lib != lib_version()) lib_build(); /* (drawn before it is entered: a page swiped in shows its titles, not an empty grid that fills on landing) */
   ph_drag(0, 0, SB_W, SB_H - INS_B - BAR_H, &L.v, 1); scroll_tick(&L.v);
@@ -94,6 +95,8 @@ static void lib_draw(void) {
   else y += poster_grid(&L.shown, y, lib_focus, 0, L.fi);
   gfx_offset_pop(); gfx_opacity_pop();
   L.v.max = y + L.v.pos - (SB_H - INS_B - BAR_H - ctx_room()) + 30;
+  if (!ph_tablet()) { float r = 36, bx = SB_W - PAD - 2 * r, by = INS_T + 20; int pr = ph_pressed(bx, by, 2 * r, 2 * r); /* OUSWISFLIX: Downloads, from My Library (Home's top has the face alone, as Apple's TV app) */
+    gfx_circle(bx + r, by + r, r, WHITE_A(pr ? 60 : 30)); icon_draw("ph_down", bx + r - 20, by + r - 20, 40, WHITE_A(240)); if (ph_dl_active()) gfx_circle(bx + 2 * r - 10, by + 10, 7, WHITE_A(250)); hit_act(bx, by, 2 * r, 2 * r, lib_dl_act, 0, 0); }
 /* the header: the name large in the middle, under it a pill with how many and the order (a tap changes the order);
      scrolled, it gathers into a slim bar of glass with the name alone */
   /* a tablet: the name and the pill scroll away with the posters (under the chips, fading), the order comes onto the
@@ -528,14 +531,24 @@ static const struct { const char *g, *ar; uint32_t c0, c1; } QG[] = {
   { "Science Fiction", "خيال علمي", 0xff1fa0b8, 0xff0a3440 }, { "Crime", "جريمة", 0xff8a6a2a, 0xff2e220a }, { "Documentary", "وثائقي", 0xff6f8f3a, 0xff233311 }, { "Adventure", "مغامرة", 0xffd16b2a, 0xff4a1f08 } };
 enum { NQG = sizeof QG / sizeof QG[0] };
 static int qKind; /* the results' chip: 0 All, 1 Movies, 2 Series */
-static void qg_act(int i, int b) { (void)b; if (i < 0 || i >= NQG) return; pplat_haptic_k(HK_TICK, 0.5f);
+static int qGenre = -1; /* a kind's page open (its index in QG), 99 a Home row's, or -1 */ static char qPageName[200];
+static char qgPic[16][512]; static int qgAsked; /* each kind's tile: a backdrop of one of its titles */
+static void qg_pic_got(ItemList *l, int cached, void *ud) { (void)cached; int i = (int)(uintptr_t)ud; if (l) { for (int k = 0; k < l->n && i >= 0 && i < 16; k++) { const char *b = l->items[k].background[0] ? l->items[k].background : l->items[k].poster; if (*b) { snprintf(qgPic[i], sizeof qgPic[i], "%s", b); break; } } itemlist_free(l); } }
+static void qg_act(int i, int b) { (void)b; if (i < 0 || i >= NQG) return; pplat_haptic_k(HK_TICK, 0.5f); qGenre = i; Q.v.pos = 0;
   for (int k = 0; k < Q.nd; k++) itemlist_clear(&Q.res[k]); Q.gen++; Q.nsug = 0; snprintf(Q.q, sizeof Q.q, "%s", QG[i].ar); qE.len = (int)strlen(Q.q); qE.cur = qE.anc = qE.len; Q.asked = Q.sugAsked = 1; Q.editing = 0; phone_keyboard(0);
   int n = sb_disc_defs_f(Q.defs, MAXQ / 2, "movie", QG[i].g); n += sb_disc_defs_f(Q.defs + n, MAXQ - n, "series", QG[i].g); Q.nd = n; Q.got = 0; qKind = 0;
   fprintf(stderr, "[search] kind %s: %d catalogs\n", QG[i].g, n); for (int k = 0; k < n; k++) sb_catalog(&Q.defs[k], q_got, (void *)(uintptr_t)(((Q.gen & 0xffffff) << 8) | k)); }
-static float qg_tiles(float y) { float gap = 16, w = (SB_W - 2 * PAD - gap) / 2, h = w * 0.56f;
+void ph_qg_pics(void) { if (qgAsked) return; qgAsked = 1; for (int i = 0; i < NQG && i < 16; i++) { CatalogDef d; if (sb_disc_defs_f(&d, 1, i % 2 ? "series" : "movie", QG[i].g) > 0 || sb_disc_defs_f(&d, 1, "movie", QG[i].g) > 0) sb_catalog(&d, qg_pic_got, (void *)(uintptr_t)i); } }
+int ph_qg_count(void) { return NQG; }
+const char *ph_qg_name(int i) { return i >= 0 && i < NQG ? QG[i].ar : ""; }
+const char *ph_qg_pic(int i) { ph_qg_pics(); return i >= 0 && i < 16 ? qgPic[i] : ""; }
+uint32_t ph_qg_col(int i, int which) { return i >= 0 && i < NQG ? (which ? QG[i].c1 : QG[i].c0) : 0xff202020u; }
+static float qg_tiles(float y) { ph_qg_pics(); float gap = 16, w = (SB_W - 2 * PAD - gap) / 2, h = w * 0.56f;
   text_draw(T("Browse by kind"), PAD, y, F_H2 - 2, 800, TXT, -0.3f, SB_W - 2 * PAD, ALIGN_START); y += 56;
   for (int i = 0; i < NQG; i++) { float x = PAD + (i % 2) * (w + gap), ty = y + (i / 2) * (h + gap), pk = press_k(x, ty, w, h), sc = 1 - 0.04f * pk; gfx_scale_push(sc, sc, x + w / 2, ty + h / 2);
-    gfx_rrect_v(x, ty, w, h, 18, QG[i].c0, QG[i].c1); gfx_rrect_h(x, ty, w, h, 18, WHITE_A(26), WHITE_A(0)); gfx_ring(x, ty, w, h, 18, 1.2f, WHITE_A(30));
+    gfx_rrect_v(x, ty, w, h, 18, QG[i].c0, QG[i].c1);
+    { GLuint pt = qgPic[i][0] ? img_get_shaped(qgPic[i], (int)w, (int)h, 18, 1) : 0; if (pt) { ph_picture(pt, x, ty, w, h, 18, WHITE_A(255)); gfx_rrect_v(x, ty + h * 0.35f, w, h * 0.65f, 18, BLACK_A(0), BLACK_A(170)); } } /* (a title of that kind behind it, as Apple's TV app) */
+    gfx_ring(x, ty, w, h, 18, 1.2f, WHITE_A(30));
     text_draw(QG[i].ar, x + 20, ty + h - 20 - text_line_height(F_BODY + 2), F_BODY + 2, 800, WHITE_A(250), 0, w - 40, ALIGN_START);
     gfx_scale_pop(); hit_act(x, ty, w, h, qg_act, i, 0); }
   return ((NQG + 1) / 2) * (h + gap) + 56; }
@@ -558,10 +571,32 @@ static float q_list(float y, float top, float bot) {
         gfx_rect(tx, y + rh - 1, SB_W - PAD - tx, 1, WHITE_A(20)); hit_act(0, y, SB_W, rh, qr_act, r, i); }
       y += rh; }
   return y; }
+static void qg_back(int a, int b) { (void)a; (void)b; qGenre = -1; Q.q[0] = 0; qE.len = qE.cur = qE.anc = 0; for (int k = 0; k < Q.nd; k++) itemlist_clear(&Q.res[k]); Q.nd = Q.got = 0; Q.gen++; Q.v.pos = 0; }
+static void qg_open_item(int r, int i) { if (r < 0 || r >= Q.nd || i < 0 || i >= Q.res[r].n) return; Item c = Q.res[r].items[i]; extern void ph_search_close(void); ph_search_close(); app_open_item(&c); }
+static void qg_page(void) { float top = INS_T + 10, hy = top + 44, gtop = top + 88 + 22, bot = SB_H - INS_B - 10;
+  gfx_rect(0, 0, SB_W, SB_H, 0xff000000u);
+  ph_drag(0, gtop, SB_W, bot - gtop, &Q.v, 1); scroll_tick(&Q.v); float y = gtop - Q.v.pos;
+  int cols = 3; float gap = 14, w = (SB_W - 2 * PAD - gap * (cols - 1)) / cols, h = w * 1.5f; int k = 0; static char seen[600][24];
+  for (int r = 0; r < Q.nd; r++) for (int i = 0; i < Q.res[r].n; i++) { const Item *it = &Q.res[r].items[i]; int dup = 0; for (int q = 0; q < k && !dup && q < 600; q++) dup = !strncmp(seen[q], it->id, 23); if (dup) continue; if (k < 600) snprintf(seen[k], 24, "%.23s", it->id);
+      float x = PAD + (k % cols) * (w + gap), yy = y + (k / cols) * (h + gap); k++; if (yy + h < gtop - 20 || yy > SB_H) continue;
+      int pr = ph_pressed(x, yy, w, h); card_at(it, x, yy, w, h, 0, 0, (unsigned long long)(r * 1000 + i), pr); hit_act(x, yy, w, h, qg_open_item, r, i); }
+  float gh = ((k + cols - 1) / cols) * (h + gap); if (Q.got < Q.nd) spinner(SB_W / 2, y + gh + 50, 20); else if (!k) text_draw(T("None found"), SB_W / 2, y + 40, F_BODY, 500, TXT2, 0, 0, ALIGN_CENTER);
+  Q.v.max = gh + 120 - (bot - gtop); if (Q.v.max < 0) Q.v.max = 0;
+  gfx_rect(0, 0, SB_W, gtop - 8, 0xff000000u); hit_shield(0, 0, SB_W, gtop - 8);
+  { float r = 44, cx = PAD + r; int pr = ph_pressed(PAD, hy - r, 2 * r, 2 * r); glass_rrect(PAD, hy - r, 2 * r, 2 * r, r, pr ? RGBA(60, 56, 74, 240) : RGBA(34, 31, 44, 236), 0.2f, 0.02f, 0.6f); icon_draw("ph_back", cx - 22, hy - 22, 44, WHITE_A(240)); hit_act(PAD, hy - r, 2 * r, 2 * r, qg_back, 0, 0);
+    text_draw(qGenre >= 0 && qGenre < NQG ? QG[qGenre].ar : qPageName, PAD + 2 * r + 20, hy - text_line_height(F_H1) / 2.0f, F_H1, 800, TXT, -0.5f, SB_W - 2 * PAD - 2 * r - 20, ALIGN_START); } }
+/* OUSWISFLIX: a Home row whole (its name's arrow): the same page, its catalog's titles in the grid */
+void ph_open_row(const CatalogDef *d, const char *title) { extern void ph_search_open(void); ph_search_open(); for (int k = 0; k < Q.nd; k++) itemlist_clear(&Q.res[k]); Q.gen++; Q.nsug = 0;
+  snprintf(qPageName, sizeof qPageName, "%s", title ? title : ""); snprintf(Q.q, sizeof Q.q, "%s", qPageName); qE.len = (int)strlen(Q.q); qE.cur = qE.anc = qE.len; Q.asked = Q.sugAsked = 1; Q.editing = 0; phone_keyboard(0);
+  qGenre = 99; Q.v.pos = 0; Q.defs[0] = *d; Q.nd = 1; Q.got = 0; sb_catalog(&Q.defs[0], q_got, (void *)(uintptr_t)(((Q.gen & 0xffffff) << 8) | 0)); }
+void ph_search_genre(int i) { extern void ph_search_open(void); ph_search_open(); qg_act(i, 0); } /* (Home's Browse by kind) */
+static void kb_away(int a, int b) { (void)a; (void)b; Q.editing = 0; phone_keyboard(0); }
 static void q_draw(void) {
   if (ph_tablet()) { q_draw_tab(); return; }
+  if (qGenre >= 0) { qg_page(); return; } /* OUSWISFLIX: a kind's page */
   float fieldY = INS_T + 10, top = fieldY + 88 + 18, bot = SB_H - (KB_H > INS_B ? KB_H : INS_B) - 10; /* OUSWISFLIX: the field at the top, as Apple's TV app */
   ph_drag(0, top, SB_W, bot - top, &Q.v, 1); scroll_tick(&Q.v);
+  if (Q.editing && KB_H > 0) hit_act(0, 0, SB_W, SB_H, kb_away, 0, 0); /* (OUSWISFLIX: typing, a tap elsewhere puts the keyboard away; the tiles and results over it still take their taps) */
   float y = top + 10 - Q.v.pos;
   /* the rows of one kind together (every collections row next to each other, then films, series...: in the order each kind first came), each with a heading:
      the catalog's name, or, when it has no words, its kind */
@@ -577,7 +612,7 @@ static void q_draw(void) {
   else if (Q.asked && Q.got >= Q.nd) { int any = 0; /* (none asked at all: said too, never a blank page) */ for (int i = 0; i < Q.nd; i++) any += Q.res[i].n; if (!any) text_draw(T("None found"), PAD, y + 10, F_BODY, 500, TXT2, 0, 0, ALIGN_START); }
   Q.v.max = y + Q.v.pos - bot + 40; if (Q.v.max < 0) Q.v.max = 0;
   gfx_rect(0, 0, SB_W, top - 6, PAGE | 0xff000000u); gfx_rrect_v(0, top - 6, SB_W, 24, 0, PAGE | 0xff000000u, col_alpha(PAGE | 0xff000000u, 0)); /* (what scrolls up goes under the field) */
-  if (Q.editing && KB_H > 0) hit_act(0, 0, SB_W, SB_H, close_act, 0, 0); /* typing: a tap anywhere else puts the keyboard away and goes back to the page */
+  (void)close_act;
   /* the bottom: the page fades under it, suggestions rise above the field, nearest the thumb first */
   gfx_rrect_v(0, bot - 60, SB_W, SB_H - bot + 60, 0, col_alpha(PAGE | 0xff000000u, 0), col_alpha(PAGE | 0xff000000u, 0.95f));
   if (Q.q[0] && Q.nsug && Q.editing) { float rh = 76, sh = Q.nsug * rh + 16, sy = fieldY + 88 + 12; /* (under the field now) */
@@ -699,6 +734,7 @@ Screen phLogin = { g_enter, NULL, g_key, NULL, g_draw, NULL, NULL, g_text, NULL 
 /* ---- Search as a layer: it fades in over the page you are on, the keyboard comes up with it, Back fades it away ---- */
 static Tween sA; static int sOpen;
 static int so_key(int k) {
+  if (k == K_BACK && qGenre >= 0) { qg_back(0, 0); return 1; } /* (a kind's page: back to the tiles) */
   if (k == K_BACK) { sOpen = 0; Q.editing = 0; phone_keyboard(0); tween_to(&sA, 0, 0.2f, EASE_CSS_EASE); return 1; }
   if (k == K_OK && !Q.editing && Q.fr >= 0 && Q.fr < Q.nd && Q.fi < Q.res[Q.fr].n) { Item it = Q.res[Q.fr].items[Q.fi]; q_recent_add(Q.q); sOpen = 0; phone_keyboard(0); tween_set(&sA, 0); app_overlay = NULL; app_open_item(&it); return 1; }
   return q_key(k); }

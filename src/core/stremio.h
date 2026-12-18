@@ -98,6 +98,7 @@ cJSON *lib_get(const char *id);         /* the account's item or NULL (belongs t
 int  lib_has(const char *id);           /* in the Library (not removed) */
 void lib_toggle(const Item *it);
 int  lib_cw_items(ItemList *out);       /* Continue Watching, newest first */
+int  lib_recent_items(ItemList *out, int max); /* OUSWISFLIX: watched lately, finished ones too, newest first */
 typedef struct { char vid[SB_VID]; float pct, leftMin; } CwInfo;
 int  lib_cw_info(const Item *it, CwInfo *out);
 float lib_trakt_resume(const char *id, const char *vid); /* Trakt's pause of that video, the newer than the library's: where (0..1), 0 none */
