@@ -166,7 +166,7 @@ static const uint32_t ACCENTS[28][4] = {
   { 0x64748b, 0x94a3b8, 0xcbd5e1, 0x475569 }, /* (the phone's ten more) */
   { 0x9aa3b5, 0xd3d8e2, 0xeef0f4, 0x525a6c } }; /* (round the wheel, then graphite: a cool glassy grey, also the dynamic modes' default; as the TV's) */
 #ifdef SB_PHONE
-#define ACC_DEFAULT ACCENTS[0] /* a phone: the app's light violet away from a title, in the dynamic modes */
+#define ACC_DEFAULT ACCENTS[5] /* a phone: OUSWISFLIX's red away from a title, in the dynamic modes (it was the light violet) */
 #else
 #define ACC_DEFAULT ACCENTS[27]
 #endif

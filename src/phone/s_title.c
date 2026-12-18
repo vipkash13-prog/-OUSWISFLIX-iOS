@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "phone/phone.h"
+#include "core/tmdb.h"
 #include "core/taste.h"
 #include "core/keys.h"
 #include "core/i18n.h"
@@ -335,7 +336,18 @@ static void coll_check(void) {
   if (ix >= 0) { char a[16], b[16]; snprintf(a, sizeof a, "%d", ix + 1); snprintf(b, sizeof b, "%d", c->n); snprintf(CL.line, sizeof CL.line, "%s \xc2\xb7 %s", T2("Part {n} of {m}", "n", a, "m", b), CL.name); } else snprintf(CL.line, sizeof CL.line, "%s", CL.name); }
 static void tick(float dt) { coll_check(); timer_tick(&D.in, dt); faces_tick(); cast_tick();
   { static unsigned lv; unsigned lvNow = lib_version() + (tw_ver() * 2u + (unsigned)tw_on()) * 7919u; /* (Trakt's marks move it too) */ if (lv != lvNow) { lv = lvNow; if (D.ne && D.meta) { int *w = watched_map(); if (w) { free(D.watched); D.watched = w; } } } } } /* (watched marks follow the library: a film finished, the series caught up, earlier ones rewatched) */
-static void draw(void) { ph_fly_ready(&D.it);
+/* OUSWISFLIX: the title in the app's language (TMDB with the app's key, as the TV's page): its name, logo, story,
+   genres and episodes' names put in once they come; what TMDB has no translation for stays as it was */
+static void title_loc(void) { static unsigned g, tg; static int done; if (g != D.gen || tg != tmdb_generation()) { g = D.gen; tg = tmdb_generation(); done = 0; }
+  if (done || !D.meta) return; int st = tmdb_state(D.it.type, D.it.id, 0);
+  if (st == TMDB_NONE || st == TMDB_OFF) { done = 1; return; } if (st != TMDB_READY) return;
+  const TmdbLoc *L = tmdb_loc(D.it.type, D.it.id, 0); done = 1; if (!L) return; tmdb_apply_meta(D.meta, L);
+  const char *d = js_str(D.meta, "description", ""); if (*d) snprintf(D.it.description, sizeof D.it.description, "%s", d);
+  const char *nm = js_str(D.meta, "locName", ""); if (*nm) snprintf(D.it.name, sizeof D.it.name, "%s", nm);
+  const char *lg = js_str(D.meta, "locLogo", ""); if (*lg) snprintf(D.it.logo, sizeof D.it.logo, "%s", lg);
+  D.genres[0] = 0; { const cJSON *gg; int k = 0; cJSON_ArrayForEach(gg, js_arr(D.meta, "genres")) if (cJSON_IsString(gg) && k < 3) { size_t l = strlen(D.genres); snprintf(D.genres + l, sizeof D.genres - l, "%s%s", k ? "  \xc2\xb7  " : "", gg->valuestring); k++; } }
+  build_eps(); }
+static void draw(void) { ph_fly_ready(&D.it); title_loc();
   ph_drag(0, 0, SB_W, SB_H - INS_B - BAR_H, &D.v, 1); scroll_tick(&D.v);
   int wide = SB_W > SB_H; /* sideways (a tablet held flat), as on the TV: the picture fills the screen, the name, facts, pills and story on it */
   float y0 = -D.v.pos, coverH = SB_W * 9 / 16 + INS_T + 20; if (coverH > SB_H * 0.62f) coverH = SB_H * 0.62f; if (wide) coverH = SB_H; char buf[600];

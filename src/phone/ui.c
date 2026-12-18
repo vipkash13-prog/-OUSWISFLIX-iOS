@@ -4,6 +4,7 @@
 #include <string.h>
 #include <math.h>
 #include "phone/phone.h"
+#include "core/tmdb.h"
 #include "core/keys.h"
 #include "core/i18n.h"
 #include "ui/text.h"
@@ -50,7 +51,10 @@ void card_at(const Item *it, float x, float y, float w, float h, int wide, int l
   int kf = !pressed && ph_kb_focus(x, y, w, h); float hv = pressed || kf ? 0 : ph_hover(x, y, w, h); /* the keyboard's focus: lifted as on the TV; the pointer over it: a softer lift, a little light (never a glow) */
   if (hv > 0.002f) { float s = 1 + 0.035f * hv; gfx_scale_push(s, s, x + w / 2, y + h / 2); gfx_shadow(x, y + 12, w, h, r, 30, BLACK_A((int)(120 * hv))); }
   lift_begin_z(key, pressed || kf, hold, x, y, w, h, r, 0.04f);
-  card_draw_wh(it, x, y, w, h, wide, label, 1);
+  { const Item *ci = it; static Item cp; /* OUSWISFLIX: the title in the app's language when TMDB has it: its name, and its own poster (with its words) */
+    if (tmdb_wanted(it->id)) { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); if (L && ((L->name && *L->name) || (!wide && L->poster && *L->poster))) { cp = *it;
+        if (L->name && *L->name) snprintf(cp.name, sizeof cp.name, "%s", L->name); if (!wide && L->poster && *L->poster) snprintf(cp.poster, sizeof cp.poster, "%s", L->poster); ci = &cp; } }
+    card_draw_wh(ci, x, y, w, h, wide, label, 1); }
   lift_end(key, x, y, w, h, r);
   if (hv > 0.002f) { gfx_rrect_v(x, y, w, h, r, WHITE_A((int)(34 * hv)), WHITE_A((int)(6 * hv))); gfx_scale_pop(); }
   if (hold > 0) hold_trace_draw(x, y, w, h, r, hold);

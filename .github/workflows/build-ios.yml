@@ -10,11 +10,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  ipa:
+  # every push: pictures of the screens from the phone app's Mac preview (the same code), at an iPhone's size, kept
+  # on the branch ouswisflix-ios-shots (replaced each time, pushed with the checkout's own sign-in), to be looked at
+  # before an install file is made
+  shots:
     runs-on: macos-15
-    timeout-minutes: 180
+    timeout-minutes: 60
     permissions:
       contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: صور الشاشات
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          set -e
+          command -v ninja >/dev/null || brew install ninja >/dev/null
+          P="$HOME/origin-build"; mkdir -p "$P/mac" "$P/src"
+          curl -fsSL --retry 3 -o "$P/src/SDL2.tar.gz" https://github.com/libsdl-org/SDL/releases/download/release-2.30.12/SDL2-2.30.12.tar.gz
+          echo "ac356ea55e8b9dd0b2d1fa27da40ef7e238267ccf9324704850d5d47375b48ea  $P/src/SDL2.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$P/src/SDL2.tar.gz" -C "$P/mac"
+          { [ -n "$TMDB_API_KEY" ] && echo "TMDB_API_KEY=$TMDB_API_KEY"; true; } > "$P/keys.env"
+          bash tools/ouswisflix/shots-ios.sh
+          for f in dist/shots/*.log; do tail -c 20000 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
+          W="$RUNNER_TEMP/shots"; git worktree add -q --orphan -b ouswisflix-ios-shots "$W"
+          cp dist/shots/* "$W"/ && git -C "$W" add -A
+          git -C "$W" -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Screens of run ${{ github.run_number }} (${GITHUB_SHA::10})"
+          git -C "$W" push -q -f origin ouswisflix-ios-shots
+
+  # the install file: only when asked (a commit whose message has [ipa], or by hand), once the pictures were looked at
+  ipa:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ipa]')
+    runs-on: macos-15
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
 
@@ -66,22 +94,6 @@ jobs:
           lipo -info "$P/StremioOrigin"; otool -l "$P/StremioOrigin" | grep -A4 LC_BUILD_VERSION | head -5
           if strings "$P/StremioOrigin" | grep -q 'ko-fi.com\|discord.gg/SJE'; then echo "warning: a source project's support link is still in the program"; fi
           shasum -a 256 "$IPA"
-
-      # pictures of the screens from the phone app's Mac preview (the same code), at an iPhone's size, kept on the
-      # branch ouswisflix-ios-shots (replaced by every build, pushed with the checkout's own sign-in): they never
-      # decide whether the build passed
-      - name: صور الشاشات
-        continue-on-error: true
-        env:
-          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-        run: |
-          set -e
-          bash tools/ouswisflix/shots-ios.sh
-          for f in dist/shots/*.log; do tail -c 20000 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
-          W="$RUNNER_TEMP/shots"; git worktree add -q --orphan -b ouswisflix-ios-shots "$W"
-          cp dist/shots/* "$W"/ && git -C "$W" add -A
-          git -C "$W" -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Screens of build ${{ github.run_number }} (${GITHUB_SHA::10})"
-          git -C "$W" push -q -f origin ouswisflix-ios-shots
 
       - uses: actions/upload-artifact@v4
         with:

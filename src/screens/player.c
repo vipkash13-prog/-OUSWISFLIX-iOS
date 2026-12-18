@@ -84,7 +84,20 @@ static void audio_of(const char *label, char *out, size_t cap) {
   if (*au && atmos) snprintf(out, cap, "%s Atmos%s%s", au, ch[0] ? " " : "", ch); else if (!*au && atmos) snprintf(out, cap, "Atmos"); else if (*au) snprintf(out, cap, "%s%s%s", au, ch[0] ? " " : "", ch); else out[0] = 0;
 }
 static void fmt_time(double s, char *out, size_t cap) { int t = s < 0 ? 0 : (int)s, h = t / 3600, m = (t % 3600) / 60, x = t % 60; if (h) snprintf(out, cap, "%d:%02d:%02d", h, m, x); else snprintf(out, cap, "%d:%02d", m, x); }
-static const char *lang_name(const char *c) { const char *n = subs_lang_name(c); return n ? T(n) : ""; }
+static const char *lang_name(const char *c) { const char *n = subs_lang_name(c); if (n) return T(n); if (c && *c && strcmp(T(c), c)) return T(c); return ""; } /* (OUSWISFLIX: a language already named, "Italian": its own word, الإيطالية) */
+/* OUSWISFLIX: the languages named inside a track's name ("AAC 2.0 ITA - [Italian]") in the app's language: whole words
+   only, the English name or its three letters; the format and the numbers stay as they are */
+static void ox_lang_words(char *s, size_t cap) {
+  static const char *N[][3] = { { "English", "ENG", "" }, { "Arabic", "ARA", "" }, { "Japanese", "JPN", "JAP" }, { "Italian", "ITA", "" }, { "Spanish", "SPA", "ESP" }, { "French", "FRE", "FRA" },
+    { "German", "GER", "DEU" }, { "Korean", "KOR", "" }, { "Russian", "RUS", "" }, { "Turkish", "TUR", "" }, { "Hindi", "HIN", "" }, { "Portuguese", "POR", "" }, { "Chinese", "CHI", "ZHO" },
+    { "Dutch", "DUT", "NLD" }, { "Polish", "POL", "" }, { "Swedish", "SWE", "" }, { "Thai", "THA", "" }, { "Indonesian", "IND", "" }, { "Greek", "GRE", "ELL" }, { "Hebrew", "HEB", "" },
+    { "Persian", "PER", "FAS" }, { "Urdu", "URD", "" }, { "Vietnamese", "VIE", "" }, { "Danish", "DAN", "" }, { "Norwegian", "NOR", "" }, { "Finnish", "FIN", "" }, { "Czech", "CZE", "CES" },
+    { "Hungarian", "HUN", "" }, { "Romanian", "RUM", "RON" }, { "Ukrainian", "UKR", "" }, { "Malay", "MAY", "MSA" }, { "Tamil", "TAM", "" }, { "Bengali", "BEN", "" } };
+  if (!s || !*s || !strcmp(i18n_lang(), "en")) return;
+  for (size_t q = 0; q < sizeof N / sizeof N[0]; q++) { const char *ar = T(N[q][0]); if (!strcmp(ar, N[q][0])) continue;
+    for (int v = 0; v < 3; v++) { const char *w = N[q][v]; size_t wl = strlen(w); if (!wl) continue; char *p = s;
+      while ((p = strstr(p, w))) { int b0 = p == s || !isalnum((unsigned char)p[-1]), b1 = !isalnum((unsigned char)p[wl]); if (!b0 || !b1) { p += wl; continue; }
+        size_t al = strlen(ar), rest = strlen(p + wl); if ((size_t)(p - s) + al + rest + 1 > cap) return; memmove(p + al, p + wl, rest + 1); memcpy(p, ar, al); p += al; } } } }
 #define lang_match subs_lang_match
 
 /* ---- motion: the page's CSS transitions (duration, cubic-bezier, delay), retargeted from where they are ---- */
@@ -1990,6 +2003,8 @@ static void tray_data(void) {
     if (t.kind == 2) snprintf(P.tray.title, 300, "%s", T("Sources"));
     srcs_begin(t.kind == 5 ? P.tray.epvid : P.vid); src_tabs(); src_rows();
   }
+  if (t.kind == 3 || t.kind == 4) { for (int i = 0; i < P.tray.n; i++) { ox_lang_words(P.tray.row[i].lb, sizeof P.tray.row[i].lb); ox_lang_words(P.tray.row[i].sub, sizeof P.tray.row[i].sub); } /* OUSWISFLIX: the languages in the app's words */
+    for (int c = 0; c < P.tray.ncols && c < 4; c++) for (int i = 0; i < P.tray.cols[c].n; i++) { TItem *x = &P.tray.cols[c].items[i]; ox_lang_words(x->lb, sizeof x->lb); ox_lang_words(x->sub, sizeof x->sub); } }
 }
 static void render_tray(int fresh) {
   if (!P.tray.kind) return;
@@ -2873,7 +2888,7 @@ static void info_update(void) {
   int first = !P.infoKey[0]; snprintf(P.infoKey, sizeof P.infoKey, "%s", key);
   char fmt[96]; snprintf(fmt, sizeof fmt, "%s%s%s", hdr, hdr[0] && codec[0] ? " · " : "", codec); /* the page's "  ·  " collapses to one space each side */
   char aud[96] = ""; { VidTrack ts[16]; int nt = aud_list(ts, 16); int sel = P.curAud >= 0 ? P.curAud : video_audio_current(); for (int i = 0; i < nt; i++) if (ts[i].idx == sel) { const char *ln = lang_name(ts[i].lang); snprintf(aud, sizeof aud, "%s", *ln ? ln : ts[i].name); } }
-  if (chs[0]) { size_t l = strlen(aud); snprintf(aud + l, sizeof aud - l, "%s%s", l ? " " : "", chs); }
+  if (chs[0]) { size_t l = strlen(aud); snprintf(aud + l, sizeof aud - l, "%s%s", l ? " " : "", chs); } ox_lang_words(aud, sizeof aud); /* (OUSWISFLIX) */
   char sub[140] = "";
   if (!strncmp(P.curSub, "emb:", 4)) { int nn = atoi(P.curSub + 4); for (int i = 0; i < P.nEmb; i++) if (P.emb[i].idx == nn) { char lb[120]; emb_label(i, lb, sizeof lb); snprintf(sub, sizeof sub, "%s · %s", lb, T("In the file")); } }
   else if (!strncmp(P.curSub, "ext:", 4)) { int i = sub_row(1, P.ext, P.nExt); if (i >= 0) { const char *ln = lang_name(P.ext[i].lang); snprintf(sub, sizeof sub, "%s · %s", *ln ? ln : T(P.ext[i].name), T("External")); }

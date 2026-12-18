@@ -17,7 +17,13 @@
 
 float sb_layout_w = 720, sb_layout_h = 1600, INS_T, INS_B, KB_H, phDt = 1 / 60.0f;
 static float pxPerUnit = 1; static double insAt; static float insT0; /* insT0: the status bar alone (INS_T adds the tablet's top bar) */
-float ph_status_top(void) { return insT0; } /* OUSWISFLIX: the status bar alone (Home's own top sits right under it) */
+float ph_status_top(void) { return insT0; }
+#ifdef SB_IOS
+void pplat_insets_lr(float *left, float *right);
+float ph_safe_side(int right) { float l, r; pplat_insets_lr(&l, &r); return (right ? r : l) / pxPerUnit; } /* OUSWISFLIX: the camera's side of the screen held sideways (its notch or island), in units */
+#else
+float ph_safe_side(int right) { (void)right; const char *e = getenv("SB_SAFE_SIDES"); float l = 0, r = 0; if (e) sscanf(e, "%f,%f", &l, &r); return (right ? r : l) / pxPerUnit; } /* (the preview: SB_SAFE_SIDES="59,59" in the window's pixels) */
+#endif /* OUSWISFLIX: the status bar alone (Home's own top sits right under it) */
 static float top_room(void);
 #include "core/video.h"
 #include "core/p2p.h"
@@ -670,7 +676,7 @@ static void cx_draw(CxRow *C, int slot, float xoff, float k, int live) {
 #define TAB_F (F_SMALL + 2)
 static float SL[6], tabW; static int tabLbl;
 static void tab_place(int tb, float barX, float barW, float r) {
-  if (!tb) { for (int i = 0; i < 6; i++) SL[i] = barX + barW / 6.0f * (i + 0.5f); tabW = barW / 6.0f; tabLbl = 0; return; }
+  if (!tb) { for (int i = 1; i <= 4; i++) SL[i] = barX + barW / 5.0f * (i - 0.5f); SL[0] = barX + barW / 5.0f * 4.5f; SL[5] = -1000; tabW = barW / 5.0f; tabLbl = 0; return; } /* OUSWISFLIX: a phone, as Netflix's bar: one pill, the four places then the one watching (or Back) at its end; no TV button (it is on the pages' tops) */
   SL[0] = PAD + 3 * r + 14; SL[5] = SB_W - PAD - r; const char *LB[4] = { T("Home"), T("Library"), T("Downloads"), T("Search") }; float lw = 0; for (int i = 0; i < 4; i++) lw = fmaxf(lw, text_width(LB[i], TAB_F, 700, 0));
   float room = 2 * (SB_W / 2 - (SL[0] + r + 14)), w2 = lw + 50 + 56, w1 = lw + 44, w0 = 2 * r + 38; /* (in the middle, clear of the left's two buttons) */
   if (4 * w2 + 12 <= room) { tabW = w2; tabLbl = 2; } else if (4 * w1 + 12 <= room) { tabW = w1; tabLbl = 1; } else { tabW = w0; tabLbl = 0; }
@@ -731,6 +737,18 @@ void ph_bar_trail(const char *icon, HitFn act, float k) { if (phGhost) return; T
 static int barLate; /* a tablet searching: the bar drawn over the search layer, by it (it stays the way to the other places) */
 void phone_bar_draw_late(void) { barLate = 1; phone_bar_draw(); barLate = 0; }
 void phone_bar_draw(void) { extern int ph_search_shown(void); if (ph_tablet() && !barLate && ph_search_shown()) return; extern float ph_live_full(void); float lf = SCR == SCR_LIVE ? ph_live_full() : 0; if (lf > 0.98f) return; if (lf > 0.002f) gfx_opacity_push(1 - lf); barDrawing = 1; bar_draw_in(); barDrawing = 0; if (lf > 0.002f) gfx_opacity_pop(); } /* (All channels' preview filling the screen: the bar fades with the page) */
+static float oxLeftU = 1; /* OUSWISFLIX: 1 the one watching (a place), 0 Back (an inner page), between them while swiped */
+/* OUSWISFLIX: a phone's last place in the pill: the one watching (their face, "مساحتي": Settings and the profiles, a
+   hold the faces) or Back on an inner page; drawn as the four others, its sign over its name */
+static void ox_left_draw(float cy, float r, float w) { float c0 = SL[0], u = oxLeftU, x = c0 - w / 2, pk = press_k(x, cy - r, w, 2 * r), k = 1 - 0.12f * pk;
+  int lp = F_TINY; float lh = text_line_height(lp), iy = cy - (40 + 4 + lh) / 2; gfx_scale_push(k, k, c0, cy);
+  { float ba = 1 - clampf(u / 0.5f, 0, 1); if (ba > 0.01f) { icon_draw_rot("ph_back", c0 - 20, iy, 40, WHITE_A((int)(230 * ba)), -90 * u); text_draw(T("Back"), c0, iy + 44, lp, 600, WHITE_A((int)(200 * ba)), 0, w - 6, ALIGN_CENTER); } }
+  if (u > 0.01f) { const Profile *pp = profiles_on() ? profiles_get(profiles_active()) : NULL; gfx_opacity_push(clampf(u, 0, 1));
+    if (pp) face_draw(pp->seed, pp->pal, c0, iy + 20, 42, NULL, 1); else icon_draw("ph_sliders", c0 - 20, iy, 40, WHITE_A(220));
+    { const char *nm = T("My space"); int fp = (int)ph_fit_px(nm, lp, 600, 0, w - 6); text_draw(nm, c0, iy + 44, fp, 600, WHITE_A(200), 0, w - 6, ALIGN_CENTER); } gfx_opacity_pop(); }
+  { extern const char *update_avail(void); if (update_avail() && is_root()) gfx_circle(c0 + 22, iy + 4, 7, RGB(0x34, 0xc7, 0x59)); }
+  gfx_scale_pop(); hit_act(x, cy - r, w, 2 * r, left_act, 0, 0);
+  { float fx, fy, x0, y0; int held; if (is_root() && profiles_on() && !qpOpen && ph_finger(&fx, &fy, &x0, &y0, &held) && fabsf(x0 - c0) < w / 2 && fabsf(y0 - cy) < r && hypotf(fx - x0, fy - y0) < 24) { if (!qpAt) qpAt = app_now(); else if (app_now() - qpAt > 0.45) { qpAt = 0; qpOpen = 1; qpUsed = 1; tween_to(&qpA, 1, 0.3f, EASE_OUT); pplat_haptic_k(HK_POP, 0.8f); ph_press_cancel(); } } else qpAt = 0; } }
 static void bar_draw_in(void) {
   extern int ph_search_on(void); if (SCR == SCR_LOGIN || !app_splash_done || player_shown()) { CX.seen = 0; side_reset(); return; }
   int tb = ph_tablet(); if (!tb) side_reset(); /* (a phone, or a window made narrow: no sidebar, never left out) */
@@ -743,7 +761,7 @@ static void bar_draw_in(void) {
   if (tb) { barTop = 0; barBot = cy + r + rowR + phMiniH + 8; } else { barTop = cy - r - rowR - phMiniH - 8; barBot = 1e9f; } /* the bar, its row of choices and the mini player: what is under them is never pressed */
   needGm = 1; if (tb) glass_band(0, flyT.on ? SB_H : cy + r + 14 + 72 + phMiniH + 24); else glass_grab(flyT.on ? 0 : cy - r - 24 - 72 - phMiniH - 24); /* the page under the bar and its row of choices, before anything is drawn over it (a bubble flying: the whole page, for its glass all the way) */
   { void pplat_tilt(float *x, float *y); float tx, ty; pplat_tilt(&tx, &ty); static float lx, ly; float wx = tx * 35, wy = ty * 35; lx += (wx - lx) * clampf(phDt * 6, 0, 1); ly += (wy - ly) * clampf(phDt * 6, 0, 1); gfx_liquid_light(lx, ly); } /* the light moves as the phone tilts */
-  if (tb) { float hb = fmaxf(cy + r + rowR + phMiniH, INS_T - 10); gfx_rrect_v(0, 0, SB_W, hb, 0, col_alpha(PAGE | 0xff000000u, 0.6f), col_alpha(PAGE | 0xff000000u, 0.38f)); gfx_rrect_v(0, hb, SB_W, 64, 0, col_alpha(PAGE | 0xff000000u, 0.38f), col_alpha(PAGE | 0xff000000u, 0)); } /* (a tablet: the shade reaches under its row of choices and the mini player too, as iPadOS's scroll edge: posters and words no longer show sharp between the pills) */ else gfx_rrect_v(0, cy - 40, SB_W, SB_H - cy + 40, 0, col_alpha(PAGE | 0xff000000u, 0), col_alpha(PAGE | 0xff000000u, 0.5f)); /* a little shade under the bar (over it at the top) */
+  if (tb) { float hb = fmaxf(cy + r + rowR + phMiniH, INS_T - 10); gfx_rrect_v(0, 0, SB_W, hb, 0, col_alpha(PAGE | 0xff000000u, 0.6f), col_alpha(PAGE | 0xff000000u, 0.38f)); gfx_rrect_v(0, hb, SB_W, 64, 0, col_alpha(PAGE | 0xff000000u, 0.38f), col_alpha(PAGE | 0xff000000u, 0)); } /* (a tablet: the shade reaches under its row of choices and the mini player too, as iPadOS's scroll edge: posters and words no longer show sharp between the pills) */ else { float bt = cy - r - 14; gfx_rrect_v(0, bt - 46, SB_W, 46, 0, col_alpha(PAGE | 0xff000000u, 0), PAGE | 0xff000000u); gfx_rect(0, bt, SB_W, SB_H - bt, PAGE | 0xff000000u); hit_shield(0, bt, SB_W, SB_H - bt); } /* OUSWISFLIX: under the bar the page stops: nothing of it shows below or through it */
   /* the row of choices */
   /* the row belongs to its page: swiped across, it goes with it and the next page's comes in from the other side (as
      their pages do); landing, the one there stays; a page entered otherwise brings its row up; a page with none lets
@@ -768,22 +786,22 @@ static void bar_draw_in(void) {
   { /* the left button: Profile on the tabs, Back inside; swiping back to a tab, one turns into the other under the finger */
     extern int app_back_target(void); int to = app_back_target(); float ph_settings_back_k(void); float sk = SCR == SCR_SET ? ph_settings_back_k() : 0, bkk = fmaxf(bar_back_k(), sk); float want = is_root() ? 1 : (to == SCR_HOME || to == SCR_DISC || to == SCR_LIB) ? bkk : 0;
     static Tween rootT; static int seen; if (!seen) { seen = 1; tween_set(&rootT, want); } if (F.drag == 7 || backGoing || sk > 0.001f) tween_set(&rootT, want); else tween_to(&rootT, want, 0.34f, EASE_LINEAR); tween_tick(&rootT, phDt);
-    float u = rootT.v, c0 = SLOT(0); if (tb) circle_btn(PAD + r, cy, r, "ph_sidebar", WHITE_A(240), 0, side_act); /* (a tablet: the sidebar's button at the far left) */ circle_btn(c0, cy, r, "", WHITE_A(240), 0, left_act);
-    { float ba = 1 - clampf(u / 0.5f, 0, 1); if (ba > 0.01f) icon_draw_rot("ph_back", c0 - 26, cy - 26, 52, WHITE_A((int)(240 * ba)), -90 * u); } /* (the arrow turns away first) */
-    if (u > 0.01f) { const Profile *pp = profiles_on() ? profiles_get(profiles_active()) : NULL; /* the one watching on the tabs (Settings with a tap, the faces held); no account: Settings' sign */
+    float u = rootT.v, c0 = SLOT(0); if (tb) circle_btn(PAD + r, cy, r, "ph_sidebar", WHITE_A(240), 0, side_act); /* (a tablet: the sidebar's button at the far left) */ if (tb) circle_btn(c0, cy, r, "", WHITE_A(240), 0, left_act); oxLeftU = u; /* OUSWISFLIX: a phone: no round button; its place is the pill's last, drawn with the pill (ox_left_draw) */
+    if (tb) { float ba = 1 - clampf(u / 0.5f, 0, 1); if (ba > 0.01f) icon_draw_rot("ph_back", c0 - 26, cy - 26, 52, WHITE_A((int)(240 * ba)), -90 * u); } /* (the arrow turns away first) */
+    if (tb && u > 0.01f) { const Profile *pp = profiles_on() ? profiles_get(profiles_active()) : NULL; /* the one watching on the tabs (Settings with a tap, the faces held); no account: Settings' sign */
       if (pp) { float fd = 2 * r - 22, fu = clampf((u - 0.22f) / 0.78f, 0, 1), q = fu - 1, fs = 1 + 2.0f * q * q * q + 1.0f * q * q; if (fs > 0.02f) face_draw(pp->seed, pp->pal, c0, cy, fd * fs, NULL, 1); } /* (then the face grows in whole, settling softly: never see-through, its layers showing through each other) */ else icon_draw_rot("ph_sliders", c0 - 26, cy - 26, 52, WHITE_A((int)(240 * u)), 90 * (1 - u)); }
-    { float fx, fy, x0, y0; int held; if (is_root() && profiles_on() && !qpOpen && ph_finger(&fx, &fy, &x0, &y0, &held) && hypotf(x0 - c0, y0 - cy) < r && hypotf(fx - x0, fy - y0) < 24) { if (!qpAt) qpAt = app_now(); else if (app_now() - qpAt > 0.45) { qpAt = 0; qpOpen = 1; qpUsed = 1; tween_to(&qpA, 1, 0.3f, EASE_OUT); pplat_haptic_k(HK_POP, 0.8f); ph_press_cancel(); } } else qpAt = 0; } }
-  { extern const char *update_avail(void); if (update_avail() && is_root()) gfx_circle(SLOT(0) + 30, cy - 30, 9, RGB(0x34, 0xc7, 0x59)); }
+    { float fx, fy, x0, y0; int held; if (tb && is_root() && profiles_on() && !qpOpen && ph_finger(&fx, &fy, &x0, &y0, &held) && hypotf(x0 - c0, y0 - cy) < r && hypotf(fx - x0, fy - y0) < 24) { if (!qpAt) qpAt = app_now(); else if (app_now() - qpAt > 0.45) { qpAt = 0; qpOpen = 1; qpUsed = 1; tween_to(&qpA, 1, 0.3f, EASE_OUT); pplat_haptic_k(HK_POP, 0.8f); ph_press_cancel(); } } else if (tb) qpAt = 0; } }
+  { extern const char *update_avail(void); if (tb && update_avail() && is_root()) gfx_circle(SLOT(0) + 30, cy - 30, 9, RGB(0x34, 0xc7, 0x59)); }
   if (tb && TR.seen && TR.k > 0.01f && !barLate) { float tx = SB_W - SLOT(0), e = ease_apply(EASE_OUT, TR.k), sc = 0.8f + 0.2f * e; gfx_opacity_push(e); gfx_scale_push(sc, sc, tx, cy); circle_btn(tx, cy, r, TR.icon, WHITE_A(240), 0, TR.act); gfx_scale_pop(); gfx_opacity_pop(); } TR.seen = 0; /* a tablet: the page's own button on the bar's line, across from the profile (the Library scrolled: its order) */
   qpDrawAt[0] = SLOT(0); qpDrawAt[1] = cy; /* (the faces over it are drawn last, over the whole bar) */ /* a newer version out: a green dot on Settings (About installs it), as on the TV */
   /* right: Search and the TV */
-  { int cs = cast_icon_state(), on = cs == 3; float ccx = SLOT(5); /* the cast button: dim with no TV around, a pulse while connecting, lit when connected */
+  if (tb) { int cs = cast_icon_state(), on = cs == 3; float ccx = SLOT(5); /* the cast button: dim with no TV around, a pulse while connecting, lit when connected */
     if (cs == 0) gfx_opacity_push(0.5f); circle_btn(ccx, cy, r, on ? "ph_cast_on" : "ph_cast", WHITE_A(240), 0, tv_act); tvBtn[0] = ccx; tvBtn[1] = cy; tvBtn[2] = r; /* (connected: the TV-connected icon, nothing else) */ if (cs == 0) gfx_opacity_pop();
     if (cs == 2) { float ph = fmodf((float)app_now(), 1.2f) / 1.2f, rr = r + 4 + 14 * ph; gfx_ring(ccx - rr, cy - rr, 2 * rr, 2 * rr, rr, 2.5f, col_alpha(ACC2 | 0xff000000u, 0.7f * (1 - ph))); }
   }
   /* the pill with the three places, between them */
   float px = 18 + 2 * r + 12, pw = SB_W - 2 * (18 + 2 * r + 12) - 2 * r - 12 + 0, ph = 2 * r; pw = (SB_W - 18 - 2 * r - 12 - 2 * r - 12) - px - 0;
-  px = SLOT(1) - r; pw = SLOT(4) + r - px; /* the four places: icons alone, each as big as the round buttons, on the same steps */
+  px = SLOT(1) - r; pw = SLOT(4) + r - px; if (!tb) { px = barX; pw = barW; } /* (OUSWISFLIX: a phone: the whole bar, its last place the one watching) */ /* the four places: icons alone, each as big as the round buttons, on the same steps */
   if (tb) { px = SLOT(1) - tabW / 2 - 6; pw = 4 * tabW + 12; } /* (a tablet: as wide as their names need) */
   float sideHid = tb ? sideA.v : 0; if (sideHid > 0.001f) gfx_opacity_push(1 - sideHid); /* (a tablet's sidebar out: the tab bar gives way to it, as iPadOS's does; half of it showed beside the panel) */
   static Elx TE; float tpk = press_k(px, cy - r, pw, ph), tHold = held_k(px, cy - r, pw, ph); elastic(&TE, px, cy - r, pw, ph, tpk > 0.5f && tHold < 0.05f); /* (held: the drop lifts, the bar stays) */ el_push(&TE, px + pw / 2, cy);
@@ -832,6 +850,7 @@ static void bar_draw_in(void) {
       soft_shadow(x + w / 2 - 20, iy, 40, 40); icon_draw(IC[i], x + w / 2 - 20, iy, 40, c);
       text_draw(LB[i], x + w / 2, iy + 44, lp, at ? 800 : 600, c, 0, w - 6, ALIGN_CENTER); } gfx_scale_pop();
     hit_act(x, cy - r, w, ph, tab_act, i, 0); }
+  if (!tb) ox_left_draw(cy, r, w);
   if (swOn) gfx_scale_pop();
   el_pop(); if (sideHid > 0.001f) gfx_opacity_pop();
   /* added to the Library or downloading: a drop of the same glass, holding a round cut of the poster, flies from the finger

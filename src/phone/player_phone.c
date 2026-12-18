@@ -52,7 +52,8 @@ typedef void (*PFn)(int a, int b);
 typedef struct { float x, y, w, h; PFn fn; int a, b; } PHit;
 static PHit hits[160]; static int nhit; static float chTabY = -1; /* the Channels panel: where its pills are (a sideways drag there moves them) */
 static float hcY0 = -1e9f, hcY1 = 1e9f; /* a scrolled list: only its shown part takes taps (a row scrolled under the switch above it never does) */
-static void phit(float x, float y, float w, float h, PFn fn, int a, int b) { if (y < hcY0) { h -= hcY0 - y; y = hcY0; } if (y + h > hcY1) h = hcY1 - y; if (h <= 0) return; if (nhit < 160) hits[nhit++] = (PHit){ x, y, w, h, fn, a, b }; }
+static float panMir = -1; /* OUSWISFLIX: right to left, the side panel is drawn mirrored about this line (its middle): its taps are put where they are drawn */
+static void phit(float x, float y, float w, float h, PFn fn, int a, int b) { if (panMir >= 0) x = 2 * panMir - x - w; if (y < hcY0) { h -= hcY0 - y; y = hcY0; } if (y + h > hcY1) h = hcY1 - y; if (h <= 0) return; if (nhit < 160) hits[nhit++] = (PHit){ x, y, w, h, fn, a, b }; }
 static int phit_at(float x, float y) { for (int i = nhit - 1; i >= 0; i--) { PHit *p = &hits[i]; if (x >= p->x && y >= p->y && x < p->x + p->w && y < p->y + p->h) { p->fn(p->a, p->b); return 1; } } return 0; }
 
 #include "core/seekprev.h"
@@ -446,7 +447,14 @@ static void td_tick(float pw) { float dt = phDt > 0.05f ? 0.05f : phDt;
     if (hypotf(TD.ox, TD.oy) < 0.4f && hypotf(TD.vx, TD.vy) < 6) { TD.on = 0; TD.ox = TD.oy = TD.vx = TD.vy = 0; } }
   else if (TD.on == 3) { TD.vx *= 1 + 1.6f * dt; TD.vy *= 1 + 1.6f * dt; TD.ox += TD.vx * dt; TD.oy += TD.vy * dt; /* away, a little faster as it goes */
     if (app_now() - TD.flyAt > 0.3) { TD.on = 0; TD.ox = TD.oy = TD.vx = TD.vy = 0; a_back(0, 0); tween_set(&panA, 0); } } (void)pw; }
-static void panel_draw(void) {
+static void panel_draw_in(void);
+/* OUSWISFLIX: right to left (Arabic), the panel is laid out as the mirrored pages are: its title and lists start at its right edge, nothing past its left one */
+static void panel_draw(void) { if (panA.v <= 0.01f) return; int m = i18n_rtl(); float px, py, pw, ph;
+  if (m) { pan_geo(&px, &py, &pw, &ph); panMir = px + pw / 2; app_rtl_hold(1); gfx_mirror_push(panMir); }
+  panel_draw_in();
+  if (m) { gfx_mirror_pop(); app_rtl_hold(0); if (splitX > 0) splitX = 2 * panMir - splitX; panMir = -1; } }
+static int splitMirrored(void) { return i18n_rtl(); } /* (the two lists side by side: the second one drawn on the left) */
+static void panel_draw_in(void) {
   float a = panA.v; if (a <= 0.01f) return; int kind = panel ? panel : shownKind;
   float px, py, pw, ph; pan_geo(&px, &py, &pw, &ph); td_tick(pw); float pull = TD.on ? td_pull(pw) : 0, fly = TD.on == 3 ? clampf((float)((app_now() - TD.flyAt) / 0.3), 0, 1) : 0;
   float tsc = 1 - 0.16f * pull - 0.22f * fly, trad = 46 * pull; /* smaller as it comes away, rounder */
@@ -594,15 +602,16 @@ static void ext_layer(void) {
 static char ageFor[96], ageLbl[32]; static unsigned ageSess;
 static void on_age(const Rating *r, void *ud) { if ((unsigned)(uintptr_t)ud != ageSess) return; char b[32]; rating_label(r, b, sizeof b); snprintf(ageLbl, sizeof ageLbl, "%s", r->rating[0] ? b : ""); }
 static void title_draw(float x, float maxW) {
+  { float ph_safe_side(int right); float sl = ph_safe_side(0); if (sl > x - 20) { maxW -= sl + 20 - x; x = sl + 20; } } /* OUSWISFLIX: clear of the notch held sideways */
   extern const char *player_title_type(void); extern const char *player_title_id(void); extern void player_facts(char *out, size_t cap);
   const char *id = player_title_id(); if (strcmp(id, ageFor)) { snprintf(ageFor, sizeof ageFor, "%s", id); ageLbl[0] = 0; ageSess++; if (*id && !player_is_trailer()) rating_get(player_title_type(), id, on_age, (void *)(uintptr_t)ageSess); }
   float ta; { const LiveCard *c = live_card(); static Tween tA; static int init; if (!init) { init = 1; tween_set(&tA, 1); } tween_to(&tA, c->on && c->tuning && c->it && strcmp(c->it->id, id) ? 0 : 1, 0.22f, EASE_CSS_EASE); tween_tick(&tA, phDt); ta = tA.v; } /* switching channels: the one left fades away, the new one comes in when it plays */
   if (ta < 0.01f) return;
   const char *lg = player_logo(); float lh = 96, lw = 560 < maxW ? 560 : maxW, asp = 0, ty = TOPY - 50; /* the logo, big enough to read at a glance */ GLuint t = lg && *lg ? img_get(lg, (int)lw, (int)lh, &asp) : 0;
   if (t && asp > 0) { float w = lh * asp, h = lh; if (w > lw) { w = lw; h = w / asp; } gfx_image(t, x, ty + (lh - h) / 2, w, h, 0, WHITE_A((int)(255 * ta)), 0, 0, 1, 1); }
-  else text_draw(player_name(), x, ty + lh / 2 - text_line_height(36) / 2.0f, 36, 800, WHITE_A((int)(250 * ta)), -0.4f, maxW, ALIGN_START);
+  else text_draw(player_name(), x, ty + lh / 2 - text_line_height(36) / 2.0f, 36, 800, WHITE_A((int)(250 * ta)), -0.4f, maxW, ALIGN_LEFT);
   char f[300]; player_facts(f, sizeof f); float fy = ty + lh + 8, fx = x;
-  if (f[0]) { text_draw(f, fx + 1, fy + 2, 27, 700, BLACK_A((int)(120 * ta)), 0, maxW - 90, ALIGN_START); text_draw(f, fx, fy, 27, 700, WHITE_A((int)(235 * ta)), 0, maxW - 90, ALIGN_START); fx += text_width(f, 27, 700, 0) + 16; } /* (a faint shadow: readable on bright pictures) */
+  if (f[0]) { text_draw(f, fx + 1, fy + 2, 27, 700, BLACK_A((int)(120 * ta)), 0, maxW - 90, ALIGN_LEFT); text_draw(f, fx, fy, 27, 700, WHITE_A((int)(235 * ta)), 0, maxW - 90, ALIGN_LEFT); fx += text_width(f, 27, 700, 0) + 16; } /* (a faint shadow: readable on bright pictures) */
   if (ageLbl[0] && fx < x + maxW - 60) { float w = text_width(ageLbl, 20, 800, 0) + 18, h = text_line_height(27) + 2; gfx_ring(fx, fy - 1, w, h, 7, 1.5f, WHITE_A((int)(170 * ta))); text_draw(ageLbl, fx + 9, fy + h / 2 - text_line_height(20) / 2.0f - 1, 20, 800, WHITE_A((int)(220 * ta)), 0, 0, ALIGN_LEFT); } /* the age: a small outlined badge */
 }
 
@@ -924,7 +933,7 @@ int phone_player_finger(const SDL_Event *e) {
     if (!locked && on_bar(x, y) && can_seek()) { G.mode = 4; hold_for_seek(); double d = player_dur(); scrubT = (float)(d > 0 ? clampf((x - barX0()) / (barX1() - barX0()), 0, 1) * d : 0); }
     else if (!locked && in_panel(x, y) && TD.on != 3 && y < panTop() + 120 && !(x > panRight() - 72 - 60)) { G.mode = 12; } /* the tray's title: taken any way once the finger moves (the x stays a tap) */
     else if (!locked && in_panel(x, y) && panel == 9 && chTabY > 0 && y >= chTabY && y < chTabY + 66) { G.mode = 31; tabV.drag = 1; tabV.vel = 0; downAt = app_now(); } /* the channels' pills: sideways */
-    else if (!locked && in_panel(x, y)) { G.mode = 5; dragV = splitX > 0 && x > splitX ? &panV2 : &panV; dragV->drag = 1; dragV->vel = 0; downAt = app_now(); }
+    else if (!locked && in_panel(x, y)) { G.mode = 5; dragV = splitX > 0 && (splitMirrored() ? x < splitX : x > splitX) ? &panV2 : &panV; dragV->drag = 1; dragV->vel = 0; downAt = app_now(); }
     return 1; }
   if (!G.on) return 1;
   if (e->type == SDL_FINGERMOTION) { float dx = x - G.x0, dy = y - G.y0; G.x = x; G.y = y; if (hypotf(dx, dy) > 24) tween_to(&pressA, 0, 0.12f, EASE_CSS_EASE); if (locked) return 1;

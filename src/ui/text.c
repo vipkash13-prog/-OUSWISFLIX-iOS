@@ -1,4 +1,5 @@
 #include "platform/plat.h"
+#include <ctype.h>
 #include "ui/text.h"
 #include "ui/strip.h"
 #include <SDL2/SDL.h>
@@ -686,8 +687,24 @@ static const SbLine *text_line_(const char *utf8, int px, int weight, float trac
 #define WC_N 4096
 typedef struct { unsigned hash; char *key; float w; } WEnt;
 static WEnt wcache[WC_N];
+/* OUSWISFLIX: in Arabic, a season and an episode read as Arabic does: "S1 E1", "S1:E1", "S1 · E1" are drawn as
+   "م١ ح١" (every text the app draws or measures goes through here, so the words and their widths agree) */
+static const char *ox_ep_ar(const char *s, char *buf, size_t cap) {
+  if (!s || !strchr(s, 'S') || !strchr(s, 'E')) return s; { const char *l = i18n_lang(); if (!l || strcmp(l, "ar")) return s; }
+  size_t o = 0; int did = 0; const char *p = s;
+  while (*p && o + 16 < cap) {
+    if (*p == 'S' && (p == s || !isalnum((unsigned char)p[-1])) && isdigit((unsigned char)p[1])) {
+      const char *q = p + 1; int sn = 0, nd = 0; while (isdigit((unsigned char)*q) && nd < 4) { sn = sn * 10 + (*q - '0'); q++; nd++; }
+      const char *r = q; while (*r == ' ' || *r == ':' || (r[0] == '\xc2' && r[1] == '\xb7') || (r[0] == '\xc2' && r[1] == '\xa0')) r += (r[0] == '\xc2') ? 2 : 1;
+      if (*r == 'E' && isdigit((unsigned char)r[1])) { const char *t = r + 1; int en = 0, ne = 0; while (isdigit((unsigned char)*t) && ne < 5) { en = en * 10 + (*t - '0'); t++; ne++; }
+        if (!isalnum((unsigned char)*t)) { /* م<season> ح<episode>, in Arabic-Indic digits */
+          char dg[2][12]; int v[2] = { sn, en }; for (int k = 0; k < 2; k++) { char tmp[12]; int n = snprintf(tmp, sizeof tmp, "%d", v[k]); size_t w = 0; for (int i = 0; i < n && w + 2 < sizeof dg[k]; i++) { dg[k][w++] = (char)0xd9; dg[k][w++] = (char)(0xa0 + (tmp[i] - '0')); } dg[k][w] = 0; }
+          o += (size_t)snprintf(buf + o, cap - o, "\xd9\x85%s \xd8\xad%s", dg[0], dg[1]); p = t; did = 1; continue; } } }
+    buf[o++] = *p++; }
+  if (!did) return s; if (*p) { size_t rest = strlen(p); if (o + rest + 1 > cap) return s; memcpy(buf + o, p, rest); o += rest; } buf[o] = 0; return buf; }
+
 float text_width(const char *utf8, int px, int weight, float tracking) {
-  if (!utf8 || !*utf8) return 0;
+  if (!utf8 || !*utf8) return 0; char oxb[2048]; utf8 = ox_ep_ar(utf8, oxb, sizeof oxb);
   static char wk[4200]; build_key(wk, sizeof wk, utf8, px, weight, tracking, 0); unsigned h = fnv(wk); int slot;
   Entry *e = cache_find(wk, h, &slot); if (e) return e->line.width;
   WEnt *we = &wcache[h & (WC_N - 1)]; if (we->key && we->hash == h && !strcmp(we->key, wk)) return we->w;
@@ -726,7 +743,7 @@ float text_draw_hfade(const char *utf8, float x, float y, int px, int weight, ui
   return l->width;
 }
 float text_draw(const char *utf8, float x, float y, int px, int weight, uint32_t color, float tracking, float maxW, int align) {
-  if (!utf8 || !*utf8) return 0;
+  if (!utf8 || !*utf8) return 0; char oxb[2048]; utf8 = ox_ep_ar(utf8, oxb, sizeof oxb);
   const SbLine *l = text_line(utf8, px, weight, tracking, maxW);
   if (!l) return 0;
   { int r = uiRtl && !gfx_mirrored(); if (align == ALIGN_START) align = r ? ALIGN_RIGHT : ALIGN_LEFT; else if (align == ALIGN_END) align = r ? ALIGN_LEFT : ALIGN_RIGHT; } /* (mirrored: laid out left to right, the mirror turns it) */
@@ -806,7 +823,7 @@ static int wrap_cached(const char *utf8, float maxW, int maxLines, int px, int w
   *ell = w->ell; return w->nl;
 }
 int text_wrap_count(const char *utf8, float maxW, int maxLines, int px, int weight, float tracking) {
-  const char *lines[12]; int ell; if (!utf8 || !*utf8) return 0;
+  const char *lines[12]; int ell; if (!utf8 || !*utf8) return 0; char oxb[2048]; utf8 = ox_ep_ar(utf8, oxb, sizeof oxb);
   return wrap_cached(utf8, maxW, maxLines > 12 ? 12 : maxLines, px, weight, tracking, lines, &ell);
 }
 int text_wrapped_ready(const char *utf8, float maxW, int maxLines, int px, int weight, float tracking) {
@@ -816,7 +833,7 @@ int text_wrapped_ready(const char *utf8, float maxW, int maxLines, int px, int w
   return ok;
 }
 int text_draw_wrapped(const char *utf8, float x, float y, float maxW, int maxLines, int px, int weight, uint32_t color, float tracking, int align, float lineHeight) {
-  const char *lines[12]; int ell; if (!utf8 || !*utf8) return 0;
+  const char *lines[12]; int ell; if (!utf8 || !*utf8) return 0; char oxb[2048]; utf8 = ox_ep_ar(utf8, oxb, sizeof oxb);
   int nl = wrap_cached(utf8, maxW, maxLines > 12 ? 12 : maxLines, px, weight, tracking, lines, &ell);
   /* a paragraph shows whole: lines past the frame's budget come from the text thread a frame or two later, and a
      first line drawn alone made the rest pop in under it; nothing is drawn until every line is in */

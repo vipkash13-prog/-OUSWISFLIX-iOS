@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "phone/phone.h"
+#include "core/tmdb.h"
 #include "core/taste.h"
 #include "core/keys.h"
 #include "core/i18n.h"
@@ -213,17 +214,22 @@ static float nf_banner(float y) {
   accent_scope(hi->id, full.poster, full.logo); /* (the page in this title's colour) */
   float pk = press_k(cx, y, cw, ch - 130), sc = 1 - 0.015f * pk; gfx_scale_push(sc, sc, cx + cw / 2, y + ch / 2);
   gfx_shadow(cx, y + 14, cw, ch, r, 44, BLACK_A(150));
-  const char *pic = full.poster[0] ? full.poster : NULL; char bb[600]; if (!pic) pic = sb_bg_mid(&full, bb, sizeof bb);
-  GLuint tx = pic && *pic ? img_get_shaped(pic, (int)cw, (int)ch, r, 1) : 0;
+  /* its picture: the title's poster; one that does not come (none, or it fails), its other poster, then its backdrop cut to the card */
+  const TmdbLoc *L = tmdb_loc(hi->type, hi->id, 1); /* OUSWISFLIX: the title in the app's language when TMDB has it: its poster, logo and name */
+  char bb[600]; const char *cand[4] = { L && L->poster && *L->poster ? L->poster : "", full.poster, hi->poster, sb_bg_mid(&full, bb, sizeof bb) }; GLuint tx = 0;
+  for (int q = 0; q < 4 && !tx; q++) { const char *pic = cand[q]; if (!pic || !*pic || (q == 2 && !strcmp(pic, full.poster))) continue;
+    tx = img_get_shaped(pic, (int)cw, (int)ch, r, 1); if (!tx && !img_shaped_failed(pic, (int)cw, (int)ch, r, 1)) break; } /* (still coming: wait for it, the placeholder meanwhile) */
   if (!tx || !ph_picture(tx, cx, y, cw, ch, r, WHITE_A(255))) ph_box(cx, y, cw, ch, r);
   /* its foot darkened for its words, in steps (no edge where a straight fade ends) */
   gfx_rrect_v(cx, y, cw, ch, r, BLACK_A(0), BLACK_A(120)); gfx_rrect_v(cx, y + ch * 0.45f, cw, ch * 0.55f, r, BLACK_A(0), BLACK_A(170)); /* (whole shapes, each its own rounding: no steps, no seams) */
   gfx_ring(cx, y, cw, ch, r, 1.5f, WHITE_A(34));
   float by = y + ch - 32 - 76, gy = by - 26 - 32, lh = 150, lw = cw * 0.72f, ly = gy - 16 - lh;
-  char lb[600]; const char *logo = sb_logo_of(&full, lb, sizeof lb); float asp = 0; GLuint lt = logo && *logo ? img_get(logo, (int)lw, (int)lh, &asp) : 0;
+  char lb[600]; const char *logo = L && L->logo && *L->logo ? L->logo : sb_logo_of(&full, lb, sizeof lb); float asp = 0; GLuint lt = logo && *logo ? img_get(logo, (int)lw, (int)lh, &asp) : 0;
+  const char *hname = L && L->name && *L->name ? L->name : hi->name;
   if (lt && asp > 0) { float w = lw, h = w / asp; if (h > lh) { h = lh; w = h * asp; } gfx_image(lt, SB_W / 2 - w / 2, ly + lh - h, w, h, 0, WHITE_A(255), 0, 0, 1, 1); }
-  else if (!(logo && *logo) || img_failed(logo)) { int fp = (int)ph_fit_px(hi->name, F_H1 + 4, 800, -0.6f, cw - 60); text_draw(hi->name, SB_W / 2, ly + lh - text_line_height(fp), fp, 800, WHITE_A(250), -0.6f, cw - 60, ALIGN_CENTER); } /* (one line, made smaller to fit) */
-  { char g[220] = ""; const cJSON *gg; int k = 0; cJSON_ArrayForEach(gg, js_arr(hm, "genres")) if (cJSON_IsString(gg) && k < 3) { size_t l = strlen(g); snprintf(g + l, sizeof g - l, "%s%s", k ? "  \xe2\x80\xa2  " : "", T(gg->valuestring)); k++; }
+  else if (!(logo && *logo) || img_failed(logo)) { int fp = (int)ph_fit_px(hname, F_H1 + 4, 800, -0.6f, cw - 60); text_draw(hname, SB_W / 2, ly + lh - text_line_height(fp), fp, 800, WHITE_A(250), -0.6f, cw - 60, ALIGN_CENTER); } /* (one line, made smaller to fit) */
+  { char g[220] = ""; const cJSON *gg; int k = 0; if (L && L->ngenres) for (int q = 0; q < L->ngenres && k < 3; q++) { size_t l = strlen(g); snprintf(g + l, sizeof g - l, "%s%s", k ? "  \xe2\x80\xa2  " : "", L->genres[q]); k++; }
+    if (!k) cJSON_ArrayForEach(gg, js_arr(hm, "genres")) if (cJSON_IsString(gg) && k < 3) { size_t l = strlen(g); snprintf(g + l, sizeof g - l, "%s%s", k ? "  \xe2\x80\xa2  " : "", T(gg->valuestring)); k++; }
     if (!g[0]) snprintf(g, sizeof g, "%s", !strcmp(hi->type, "series") ? T("Series") : T("Film"));
     text_draw(g, SB_W / 2, gy, F_SMALL, 600, WHITE_A(225), 0.1f, cw - 60, ALIGN_CENTER); }
   hit_act(cx, y, cw, by - y - 8, nf_act, 0, 0);
