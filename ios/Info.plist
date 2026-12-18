@@ -37,7 +37,7 @@
 	</dict>
 	<key>NSUserActivityTypes~ipad</key><array><string>io.ouswis.flix.ios.film</string></array>
 	<!-- the launch picture: the app's mark on the dark page (iOS 14 on); older systems take the plain pictures below -->
-	<key>UILaunchScreen</key><dict><key>UIImageName</key><string>LaunchMark</string><key>UIImageRespectsSafeAreaInsets</key><false/></dict>
+	<key>UILaunchScreen</key><dict/>
 	<key>UILaunchImages</key><array>@LAUNCHIMAGES@</array>
 	<key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon20x20</string><string>AppIcon29x29</string><string>AppIcon40x40</string><string>AppIcon60x60</string></array><key>CFBundleIconName</key><string>AppIcon</string></dict></dict>
 	<key>CFBundleIcons~ipad</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon20x20</string><string>AppIcon29x29</string><string>AppIcon40x40</string><string>AppIcon60x60</string><string>AppIcon76x76</string><string>AppIcon83.5x83.5</string></array><key>CFBundleIconName</key><string>AppIcon</string></dict></dict>

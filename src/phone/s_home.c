@@ -264,7 +264,8 @@ static void nf_header(Board *b) {
   if (k > 0.001f) { gfx_rect(0, 0, SB_W, top, col_alpha(0xff0a0a0au, k)); gfx_rrect_v(0, top, SB_W, 30, 0, col_alpha(PAGE | 0xff000000u, 0.6f * k), col_alpha(PAGE | 0xff000000u, 0)); }
   else gfx_rrect_v(0, 0, SB_W, INS_T + 40, 0, BLACK_A(90), BLACK_A(0)); /* (a faint shade behind the clock) */
   hit_shield(0, 0, SB_W, top);
-  float cy = ph_status_top() + NF_HDR / 2, ms = 50; ox_mark(PAD, cy - ms / 2, ms, 12);
+  float cy = ph_status_top() + NF_HDR / 2, wh = 40, ms = ox_wordmark_red(0, 0, wh, 0); /* OUSWISFLIX: the red name, where the mark was */
+  ox_wordmark_red(PAD, cy - wh / 2, wh, 1); /* (a picture keeps its way round on a mirrored page) */
   text_draw(T("Home"), PAD + ms + 18, cy - text_line_height(F_H2 + 4) / 2.0f, F_H2 + 4, 800, WHITE_A(250), -0.3f, SB_W - 2 * PAD - ms - 18 - 180, ALIGN_LEFT);
   /* the buttons: the TV (dim with none around, lit when connected) and Downloads */
   { float bs = 64, x2 = SB_W - PAD - bs, x1 = x2 - bs - 16; int cs = cast_icon_state();

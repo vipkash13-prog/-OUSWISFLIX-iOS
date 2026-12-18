@@ -26,9 +26,13 @@
 /* ---- streams ---- */
 #define MAXS 400
 static struct { Item it; char vid[SB_VID], ep[300]; Stream *s; int n; char grp[MAXS][96]; unsigned tok; int pending, count, done; Scroll v; char addons[12][96]; int na, only; int best; } S;
-static void part(StreamGroup *g, int gi, void *ud) { (void)gi; (void)ud; for (int i = 0; i < g->n && S.n < MAXS; i++) { S.s[S.n] = g->items[i]; snprintf(S.grp[S.n], 96, "%s", g->name); S.n++; } free(g->items); }
-static void done(int total, void *ud) { (void)total; (void)ud; S.done = 1; S.tok = 0; }
-static void ans(int pending, int count, void *ud) { (void)ud; S.pending = pending; S.count = count; }
+/* OUSWISFLIX: each opening of the list has its own number: an earlier request still answering (the list opened again,
+   another episode) neither adds its links nor says "all answered" for this one (an addon still thinking read
+   "Nothing from this addon") */
+static uintptr_t stGen;
+static void part(StreamGroup *g, int gi, void *ud) { (void)gi; if ((uintptr_t)ud != stGen) { free(g->items); return; } for (int i = 0; i < g->n && S.n < MAXS; i++) { S.s[S.n] = g->items[i]; snprintf(S.grp[S.n], 96, "%s", g->name); S.n++; } free(g->items); }
+static void done(int total, void *ud) { (void)total; if ((uintptr_t)ud != stGen) return; S.done = 1; S.tok = 0; }
+static void ans(int pending, int count, void *ud) { if ((uintptr_t)ud != stGen) return; S.pending = pending; S.count = count; }
 static double rowAt[MAXS]; static int stFresh; /* rowAt: when each stream's card first came (0 not yet, -1 shown with its list: no motion of its own); stFresh: a new list (the tabs' widths set, not glided) */
 static int dlMode; /* the sheet opened to download: a pick downloads instead of playing */
 static int stPop = -1, stHoldSkip, stPopArmed; /* stPopArmed: the finger that opened the menu has lifted (only then its rows answer) */ static double stHoldAt; /* stHoldSkip: the finger that opened the list (a held Play) is still down */ /* a held card's menu (its stream), when the hold opened it */
@@ -145,13 +149,13 @@ static void st_draw(float a) { ph_fly_ready(&S.it);
   stFresh = 0;
   if (!shown) { if (!S.done) { ry = top + 380; } else { text_draw_wrapped(T("Nothing from this addon."), PAD + 8, top + 30, cw, 3, F_BODY, 500, TXT2, 0, ALIGN_START, 34);
       /* OUSWISFLIX: why, and the very id it was asked for (the owner compares it with the original app's) */
-      int st = 0; unsigned ms = 0; if (S.only >= 0 && S.only < S.na && sb_stream_last(S.addons[S.only], S.vid, &st, &ms)) { char why[200], n[16];
+      int st = 0; unsigned ms = 0; char why[200], n[16]; why[0] = 0; if (S.only >= 0 && S.only < S.na && sb_stream_last(S.addons[S.only], S.vid, &st, &ms)) {
         if (st >= 200 && st < 300) snprintf(why, sizeof why, "%s", T("The addon answered with no links for this id."));
         else if (st > 0) { snprintf(n, sizeof n, "%d", st); snprintf(why, sizeof why, "%s", T1("The addon refused (the server answered {n}).", "n", n)); }
         else if (st == -2) snprintf(why, sizeof why, "%s", T("The addon's answer could not be read."));
         else { snprintf(n, sizeof n, "%u", (ms + 500) / 1000); snprintf(why, sizeof why, "%s", T1("No answer from the addon ({n} s).", "n", n)); }
-        text_draw_wrapped(why, PAD + 8, top + 84, cw, 3, F_SMALL, 500, TXT2, 0, ALIGN_START, 30);
-        char idl[260]; snprintf(idl, sizeof idl, "%s  \xe2\x80\x8e%s", T("Asked for:"), S.vid); text_draw_wrapped(idl, PAD + 8, top + 130, cw, 2, F_SMALL, 500, WHITE_A(150), 0, ALIGN_START, 30); } } }
+        } if (why[0]) text_draw_wrapped(why, PAD + 8, top + 84, cw, 3, F_SMALL, 500, TXT2, 0, ALIGN_START, 30);
+      { char idl[260]; snprintf(idl, sizeof idl, "%s  \xe2\x80\x8e%s", T("Asked for:"), S.vid); text_draw_wrapped(idl, PAD + 8, why[0] ? top + 130 : top + 84, cw, 2, F_SMALL, 500, WHITE_A(150), 0, ALIGN_START, 30); } } }
   gfx_opacity_pop(); gfx_offset_pop(); S.v.max = ry + S.v.pos - bot + 20; gfx_clip_pop();
   /* the held card's menu: over the list, on the bar's liquid glass */
   { static Tween pA; static int last = -1; if (stPop >= 0) last = stPop; tween_to(&pA, stPop >= 0 ? 1 : 0, stPop >= 0 ? 0.24f : 0.16f, EASE_WEB); tween_tick(&pA, phDt);
@@ -182,7 +186,7 @@ void ph_streams_show(const Item *it, const char *vid, const char *epLabel) { int
   if (S.tok) sb_streams_cancel(S.tok); if (!S.s) S.s = malloc(MAXS * sizeof(Stream));
   S.it = *it; snprintf(S.vid, sizeof S.vid, "%s", vid); snprintf(S.ep, sizeof S.ep, "%s", epLabel ? epLabel : ""); S.n = 0; S.done = 0; S.pending = S.count = 0; memset(&S.v, 0, sizeof S.v); S.only = -1; S.best = -1; stPicked = 0; stHoldSkip = 1; stPop = -1; memset(rowAt, 0, sizeof rowAt); stFresh = 1;
   S.na = sb_stream_addons(it->type, vid, S.addons, 12);
-  ph_sheet_open(&stSheet); S.tok = sb_streams_ex(it->type, vid, part, done, ans, NULL);
+  ph_sheet_open(&stSheet); stGen++; S.tok = sb_streams_ex(it->type, vid, part, done, ans, (void *)stGen);
 }
 
 /* ---- the held card's menu ---- */

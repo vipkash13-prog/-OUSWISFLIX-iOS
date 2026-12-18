@@ -21,3 +21,11 @@ float ox_wordmark(float x, float y, float h, int draw) {
   float asp; GLuint t = img_get(u, 900, 122, &asp); if (t) gfx_image(t, x, y, w, h, 0, WHITE_A(255), 0, 0, 1, 1);
   return w;
 }
+
+/* the red name (assets/ox_wordmark_red.png, from the owner's start picture): h tall at (x, y), its width returned */
+float ox_wordmark_red(float x, float y, float h, int draw) {
+  static float asp0 = 1089.0f / 223.0f; float w = h * asp0; if (!draw) return w;
+  static char u[1100]; if (!u[0]) asset_url("ox_wordmark_red.png", u, sizeof u);
+  float asp; GLuint t = img_get(u, 1089, 223, &asp); if (t) gfx_image(t, x, y, w, h, 0, WHITE_A(255), 0, 0, 1, 1);
+  return w;
+}

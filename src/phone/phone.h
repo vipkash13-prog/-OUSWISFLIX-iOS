@@ -236,4 +236,5 @@ int   pplat_progress(char *key, int cap, double *pos, double *dur, int *state);
 /* OUSWISFLIX: its mark and name (src/phone/ouswisflix.c) */
 void ox_mark(float x, float y, float s, float r);
 float ox_wordmark(float x, float y, float h, int draw);
+float ox_wordmark_red(float x, float y, float h, int draw); /* OUSWISFLIX: the red name, Home's top */
 #endif

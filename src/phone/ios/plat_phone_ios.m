@@ -524,8 +524,9 @@ void ios_frame_pace(void) {
 static UIView *cover; void pplat_first_frame(void);
 void ios_cover_show(void) {
   if (cover || !gWin) return; cover = [[UIView alloc] initWithFrame:gWin.bounds]; cover.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-  cover.backgroundColor = [UIColor colorWithRed:0x0C / 255.0 green:0x0B / 255.0 blue:0x11 / 255.0 alpha:1]; cover.userInteractionEnabled = NO;
+  cover.backgroundColor = UIColor.blackColor; cover.userInteractionEnabled = NO; /* OUSWISFLIX: black, as the system's launch screen: the start picture fades in from it */
   UIImage *mark = [UIImage imageWithContentsOfFile:[NSBundle.mainBundle pathForResource:@"splash_mark" ofType:@"png"]];
+  mark = nil; /* (OUSWISFLIX: no mark here) */
   if (mark) { UIImageView *iv = [[UIImageView alloc] initWithImage:mark]; iv.frame = CGRectMake(0, 0, 287, 287); iv.center = CGPointMake(CGRectGetMidX(cover.bounds), CGRectGetMidY(cover.bounds)); /* (the drawn circle: 236 layout units wide, 1.75 of them a point; the picture's disc is 47 % of it) */
     iv.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin; [cover addSubview:iv]; }
   [gWin addSubview:cover];
