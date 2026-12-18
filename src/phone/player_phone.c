@@ -606,13 +606,14 @@ static void ext_layer(void) {
    episode's name) ---- */
 static char ageFor[96], ageLbl[32]; static unsigned ageSess;
 static void on_age(const Rating *r, void *ud) { if ((unsigned)(uintptr_t)ud != ageSess) return; char b[32]; rating_label(r, b, sizeof b); snprintf(ageLbl, sizeof ageLbl, "%s", r->rating[0] ? b : ""); }
+float oxTtlY = -1; /* OUSWISFLIX: set: the title drawn there (over the bar), its logo smaller */
 static void title_draw(float x, float maxW) {
   { float ph_safe_side(int right); float sl = ph_safe_side(0); if (sl > x - 20) { maxW -= sl + 20 - x; x = sl + 20; } } /* OUSWISFLIX: clear of the notch held sideways */
   extern const char *player_title_type(void); extern const char *player_title_id(void); extern void player_facts(char *out, size_t cap);
   const char *id = player_title_id(); if (strcmp(id, ageFor)) { snprintf(ageFor, sizeof ageFor, "%s", id); ageLbl[0] = 0; ageSess++; if (*id && !player_is_trailer()) rating_get(player_title_type(), id, on_age, (void *)(uintptr_t)ageSess); }
   float ta; { const LiveCard *c = live_card(); static Tween tA; static int init; if (!init) { init = 1; tween_set(&tA, 1); } tween_to(&tA, c->on && c->tuning && c->it && strcmp(c->it->id, id) ? 0 : 1, 0.22f, EASE_CSS_EASE); tween_tick(&tA, phDt); ta = tA.v; } /* switching channels: the one left fades away, the new one comes in when it plays */
   if (ta < 0.01f) return;
-  const char *lg = player_logo(); float lh = 96, lw = 560 < maxW ? 560 : maxW, asp = 0, ty = TOPY - 50; /* the logo, big enough to read at a glance */ GLuint t = lg && *lg ? img_get(lg, (int)lw, (int)lh, &asp) : 0;
+  const char *lg = player_logo(); float lh = oxTtlY >= 0 ? 72 : 96, lw = 560 < maxW ? 560 : maxW, asp = 0, ty = oxTtlY >= 0 ? oxTtlY : TOPY - 50; /* the logo, big enough to read at a glance */ GLuint t = lg && *lg ? img_get(lg, (int)lw, (int)lh, &asp) : 0;
   if (t && asp > 0) { float w = lh * asp, h = lh; if (w > lw) { w = lw; h = w / asp; } gfx_image(t, x, ty + (lh - h) / 2, w, h, 0, WHITE_A((int)(255 * ta)), 0, 0, 1, 1); }
   else text_draw(player_name(), x, ty + lh / 2 - text_line_height(36) / 2.0f, 36, 800, WHITE_A((int)(250 * ta)), -0.4f, maxW, ALIGN_LEFT);
   char f[300]; player_facts(f, sizeof f); float fy = ty + lh + 8, fx = x;
@@ -709,8 +710,8 @@ void phone_player_draw(void) {
     /* the top: slides up as it goes */
     gfx_offset_push(0, -(1 - a) * 150); gfx_opacity_push(1 - seekK.v);
     gfx_rrect(SB_W / 2 - 36, 14, 72, 8, 4, WHITE_A(130)); /* a handle at the top: a swipe down closes it */
-    circle(backX(), TOPY, TOPR, "ph_back", 0, a_leave, 0); /* OUSWISFLIX: back, top left, with the other buttons */
-    title_draw(backX() + TOPR + 24, SB_W - 680 - PM() - 2 * TOPR - 24); /* (its name beside it) */
+    circle(backX(), TOPY, TOPR, "ph_x", 0, a_leave, 0); /* OUSWISFLIX: close, top left, as Apple's TV app */
+    { extern float oxTtlY; oxTtlY = barY() - 176; float tx = 44 + PM(); title_draw(tx, SB_W / 2 - 210 - 64 - 40 - tx); oxTtlY = -1; } /* (OUSWISFLIX: its name at the bottom, over the bar, as Apple's TV app) */
     { int cs = cast_icon_state(); if (cs == 0) gfx_opacity_push(0.5f); circle(TVX, TOPY, TOPR, cs == 3 ? "ph_cast_on" : "ph_cast", 0, a_tv, 0); /* (connected: the TV-connected icon, nothing else) */ if (cs == 0) gfx_opacity_pop();
       if (cs == 2) { float ph = fmodf((float)app_now(), 1.2f) / 1.2f, rr = TOPR + 4 + 14 * ph; gfx_ring(TVX - rr, TOPY - rr, 2 * rr, 2 * rr, rr, 2.5f, col_alpha(ACC2 | 0xff000000u, 0.7f * (1 - ph))); } } circle(LOCKX, TOPY, TOPR, "lock", 0, a_lock, 0);
     dlSlotL = 0; { Item it_; char v_[SB_VID]; const Stream *s_; if (player_now(&it_, v_, sizeof v_, &s_) && !strncmp(s_->url, "file:", 5)) { /* playing a download: where the download button would be, a quiet glass capsule saying it plays from the phone (no connection needed); a tap opens Downloads */
@@ -741,7 +742,7 @@ void phone_player_draw(void) {
           text_draw(kept, cx2 + 22 + 12 + 12, my - text_line_height(24) / 2.0f, 24, 700, WHITE_A(235), 0, 0, ALIGN_LEFT); gfx_opacity_pop(); } } }
     gfx_opacity_pop(); gfx_offset_pop();
     /* the middle */
-    float cx = SB_W / 2, cy = SB_H / 2 - 20, gap = 290; static Tween midA; tween_to(&midA, player_live() ? 1 : 0, 0.3f, EASE_CSS_EASE); tween_tick(&midA, phDt); /* not before the picture runs: the title's logo and its line show the loading */
+    float cx = SB_W / 2, cy = SB_H / 2 - 20, gap = 210; /* (OUSWISFLIX: closer together, as Apple's TV app) */ static Tween midA; tween_to(&midA, player_live() ? 1 : 0, 0.3f, EASE_CSS_EASE); tween_tick(&midA, phDt); /* not before the picture runs: the title's logo and its line show the loading */
     int midHits = nhit; gfx_opacity_push(midA.v * (1 - seekK.v)); { float k = 0.86f + 0.14f * a; gfx_scale_push(k, k, cx, cy); }
     extern int player_live_channel(void); int chz = player_live_channel() && live_lineup_n() > 1, lvb = live_now(); /* a channel: the one before and the next one in place of the jumps; another live broadcast: neither */
     if (chz) for (int sd = -1; sd <= 1; sd += 2) { float bx = cx + sd * gap; circle(bx, cy, 64, "", 0, a_zap, sd); icon_draw_rot("p_next", bx - 34, cy - 34, 68, WHITE_A(240), sd < 0 ? 180 : 0); }

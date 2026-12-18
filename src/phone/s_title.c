@@ -364,7 +364,7 @@ static void draw(void) { ph_fly_ready(&D.it); title_loc();
   { static Tween la, ma; static unsigned g; static double openAt; if (g != D.gen) { g = D.gen; tween_set(&la, 0); tween_set(&ma, 0); openAt = app_now(); }
     int logoReady = lt && asp > 0, wait = logo && *logo && !lt && !img_failed(logo) && app_now() - openAt < 2.5; /* the logo is waited for (never the name first, then the logo over it) */ tween_to(&la, logoReady || !wait ? 1 : 0, 0.35f, EASE_CSS_EASE); tween_tick(&la, phDt);
     gfx_opacity_push(la.v);
-    if (logoReady) { float w = lw, h = w / asp; if (h > lh) { h = lh; w = h * asp; } snprintf(SL.url, sizeof SL.url, "%s", logo); SL.tex = lt; SL.x = PAD; SL.y = y + lh - h; SL.w = w; SL.h = h; SL.a = la.v; SL.on = 1; } /* (drawn last, as the one logo that docks at the top: sticky_logo) */
+    if (logoReady) { float w = lw, h = w / asp; if (h > lh) { h = lh; w = h * asp; } snprintf(SL.url, sizeof SL.url, "%s", logo); SL.tex = lt; SL.x = !ph_tablet() && SB_W <= SB_H && !wide ? SB_W / 2 - w / 2 : PAD; /* (OUSWISFLIX: a phone upright: the logo in the middle, as Apple's TV app) */ SL.y = y + lh - h; SL.w = w; SL.h = h; SL.a = la.v; SL.on = 1; } /* (drawn last, as the one logo that docks at the top: sticky_logo) */
     else if (!wait) text_draw_wrapped(D.it.name, PAD, y + lh - 2 * 54, SB_W - 2 * PAD, 2, F_H1, 800, TXT, -0.6f, ALIGN_START, 54);
     gfx_opacity_pop(); y += lh + 16;
     tween_to(&ma, D.it.metaLine[0] || D.genres[0] ? 1 : 0, 0.35f, EASE_CSS_EASE); tween_tick(&ma, phDt); gfx_opacity_push(ma.v);
@@ -396,18 +396,21 @@ static void draw(void) { ph_fly_ready(&D.it); title_loc();
     static Tween onT[8]; static unsigned onG; if (onG != D.gen) { onG = D.gen; for (int q = 0; q < 8; q++) tween_set(&onT[q], (q == 2 && lib_has(D.it.id)) || (q == 4 && lib_is_marked_watched(&D.it)) || (q == 5 && mk != TASTE_NONE)); } /* (opened: as they are, no animation) */
     int nfl = !ph_tablet() && SB_W <= SB_H; /* OUSWISFLIX: a phone upright, as Netflix's title page: Play and Download across the page, one over the other, then the others as signs with their names under them */
     if (nfl) { float fw = SB_W - 2 * PAD, bh = 78; int vis[8], nv = 0;
-      for (int i = 2; i < 8; i++) { if (i == 3 && !hasTr) continue; if (i == 5 && (!SB_TASTE_MARKS || strncmp(D.it.id, "tt", 2))) continue; if (i == 6 && !CL.key[0]) continue; vis[nv++] = i; }
-      for (int i = 0; i < 2; i++) { float bx = PAD, by = y, pk = press_k(bx, by, fw, bh), hk = i == 0 ? mainHold : dlHold, ks = 1 - 0.03f * pk + 0.04f * hk * hk * (3 - 2 * hk); gfx_scale_push(ks, ks, bx + fw / 2, by + bh / 2);
-        if (i == 0) gfx_rrect(bx, by, fw, bh, 12, WHITE_A(245)); else { gfx_rrect(bx, by, fw, bh, 12, WHITE_A(pk > 0 ? (int)(44 + 20 * pk) : 44)); }
-        uint32_t c = i == 0 ? RGB(14, 12, 20) : WHITE_A(240); const char *lab = lb[i]; char dlb[160]; int k = i == 1 && is_series() ? place_k() : -1;
-        if (k >= 0) { snprintf(dlb, sizeof dlb, "%s  S%d E%d", T("Download"), D.eps[k].sn, D.eps[k].ep); lab = dlb; } /* (a series: the episode it would take, as Netflix's "Download S5: E1") */
-        float tw = text_width(lab, F_BODY - 1, 800, 0), gx = bx + fw / 2 - (40 + 14 + tw) / 2; icon_draw(ic[i], gx, by + bh / 2 - 20, 40, c);
-        text_draw(lab, gx + 54, by + bh / 2 - text_line_height(F_BODY - 1) / 2.0f, F_BODY - 1, 800, c, 0, fw - 80, ALIGN_LEFT);
-        if (i == 0 && resume) { float pw2 = fw * 0.5f, px2 = bx + fw / 2 - pw2 / 2; gfx_rrect(px2, by + bh - 12, pw2, 4, 2, BLACK_A(40)); gfx_rrect(px2, by + bh - 12, pw2 * ci.pct, 4, 2, RGB(0xe5, 0x09, 0x14)); }
-        if (i == 0 && !D.gotMeta && D.openStreams) spinner(bx + fw - 30, by + bh / 2, 12);
-        { static double hs[2]; float pr; if ((i == 1 || best_on()) && held_long(bx, by, fw, bh, &hs[i], &pr)) { if (i == 0) open_streams_for_play(); else dl_streams(); } else pr = 0; if (i == 0) mainHold = hold_ended() ? 0 : pr; else dlHold = hold_ended() ? 0 : pr;
-          if (pr > 0) { float e = pr * pr * (3 - 2 * pr), o = 3 + 3 * e; gfx_ring(bx - o, by - o, fw + 2 * o, bh + 2 * o, 12 + o, 2.5f + 1.5f * e, col_alpha(ACC | 0xff000000u, 0.35f + 0.65f * e)); } }
-        gfx_scale_pop(); hit_act(bx, by, fw, bh, fn[i], 0, 0); y += bh + 14; }
+      for (int i = 1; i < 8; i++) { if (i == 2) continue; /* (OUSWISFLIX: My List is the circle beside Play; Download among the signs) */ if (i == 3 && !hasTr) continue; if (i == 5 && (!SB_TASTE_MARKS || strncmp(D.it.id, "tt", 2))) continue; if (i == 6 && !CL.key[0]) continue; vis[nv++] = i; }
+      /* OUSWISFLIX: as Apple's TV app: Play (or Resume) a wide white pill, My List a glass circle beside it */
+      { float cs = bh, pw = fw - cs - 14, bx = PAD, by = y, pk = press_k(bx, by, pw, bh), hk = mainHold, ks = 1 - 0.03f * pk + 0.04f * hk * hk * (3 - 2 * hk); gfx_scale_push(ks, ks, bx + pw / 2, by + bh / 2);
+        gfx_rrect(bx, by, pw, bh, bh / 2, WHITE_A(245)); uint32_t c = RGB(14, 12, 20); const char *lab = lb[0];
+        float tw = text_width(lab, F_BODY - 1, 800, 0), gx = bx + pw / 2 - (40 + 14 + tw) / 2; icon_draw(ic[0], gx, by + bh / 2 - 20, 40, c);
+        text_draw(lab, gx + 54, by + bh / 2 - text_line_height(F_BODY - 1) / 2.0f, F_BODY - 1, 800, c, 0, pw - 80, ALIGN_LEFT);
+        if (resume) { float pw2 = pw * 0.5f, px2 = bx + pw / 2 - pw2 / 2; gfx_rrect(px2, by + bh - 12, pw2, 4, 2, BLACK_A(40)); gfx_rrect(px2, by + bh - 12, pw2 * ci.pct, 4, 2, RGB(0xe5, 0x09, 0x14)); }
+        if (!D.gotMeta && D.openStreams) spinner(bx + pw - 34, by + bh / 2, 12);
+        { static double hs0; float pr; if (best_on() && held_long(bx, by, pw, bh, &hs0, &pr)) open_streams_for_play(); else pr = 0; mainHold = hold_ended() ? 0 : pr;
+          if (pr > 0) { float e = pr * pr * (3 - 2 * pr), o = 3 + 3 * e; gfx_ring(bx - o, by - o, pw + 2 * o, bh + 2 * o, bh / 2 + o, 2.5f + 1.5f * e, col_alpha(ACC | 0xff000000u, 0.35f + 0.65f * e)); } }
+        gfx_scale_pop(); hit_act(bx, by, pw, bh, fn[0], 0, 0);
+        float cx0 = PAD + pw + 14, ck = press_k(cx0, by, cs, cs), on = lib_has(D.it.id); gfx_scale_push(1 - 0.06f * ck, 1 - 0.06f * ck, cx0 + cs / 2, by + cs / 2);
+        gfx_circle(cx0 + cs / 2, by + cs / 2, cs / 2, WHITE_A(ck > 0 ? 70 : 44)); gfx_ring(cx0, by, cs, cs, cs / 2, 1.2f, WHITE_A(40));
+        icon_draw(on ? "ph_check" : "ph_plus", cx0 + cs / 2 - 20, by + cs / 2 - 20, 40, WHITE_A(240)); gfx_scale_pop(); hit_act(cx0, by, cs, cs, fn[2], 0, 0);
+        y += bh + 14; dlHold = 0; }
       y += 10; { float cw = nv ? fw / nv : fw, rh = 104; for (int q = 0; q < nv; q++) { int i = vis[q]; float cx = PAD + q * cw, pk = press_k(cx, y, cw, rh), ks = 1 - 0.08f * pk; int on = (i == 2 && lib_has(D.it.id)) || (i == 4 && lib_is_marked_watched(&D.it)) || (i == 5 && mk != TASTE_NONE);
           tween_to(&onT[i], on, 0.38f, EASE_OUT); tween_tick(&onT[i], phDt); float ok = onT[i].v; uint32_t c = col_mix(WHITE_A(235), ACC3 | 0xff000000u, ok);
           gfx_scale_push(ks, ks, cx + cw / 2, y + rh / 2); float icx = cx + cw / 2 - 22, icy = y + 8;
@@ -441,7 +444,7 @@ static void draw(void) { ph_fly_ready(&D.it); title_loc();
     if (best_on()) { const char *hl = T("Plays the best stream. Hold Play to choose one"); float hw = SB_W - 2 * PAD - 36; int nl = text_wrap_count(hl, hw, 2, F_TINY, 600, 0); if (nl < 1) nl = 1; float lh = text_line_height(F_TINY); /* (two lines where a language needs them: never cut) */
       icon_draw("lib_sort", PAD, y - 14, 26, TXT3); text_draw_wrapped(hl, PAD + 36, y - 14 + 13 - lh / 2.0f, hw, 2, F_TINY, 600, TXT3, 0, ALIGN_START, lh); y += 30 + (nl - 1) * lh; } }
   { static Tween da; static unsigned g; if (g != D.gen) { g = D.gen; tween_set(&da, 0); } tween_to(&da, D.it.description[0] ? 1 : 0, 0.4f, EASE_CSS_EASE); tween_tick(&da, phDt);
-    float gk = ph_tk(), dl = 34 * gk, dw = wide ? SB_W * 0.46f : ph_tablet() ? fminf(SB_W - 2 * PAD, 1100 * gk) : SB_W - 2 * PAD; /* (a tablet upright: a readable width, its words grown as its cards) */ int fb = (int)(F_BODY * gk + 0.5f), nb = wide ? (ph_tabw() ? 3 : 2) : 4, n = nb; /* (a phone sideways: two lines, a tap opens the rest) */ if (D.it.description[0]) { int full = text_wrap_count(D.it.description, dw, 40, fb, 400, 0); gfx_opacity_push(da.v); n = text_draw_wrapped(D.it.description, PAD, y, dw, D.descOpen ? 40 : nb, fb, 400, WHITE_A(210), 0, ALIGN_START, dl); gfx_opacity_pop(); if (full > nb) hit_act(PAD, y, dw, n * dl, desc_act, 0, 0); if (!D.descOpen && n < nb) n = nb; }
+    float gk = ph_tk(), dl = 34 * gk, dw = wide ? SB_W * 0.46f : ph_tablet() ? fminf(SB_W - 2 * PAD, 1100 * gk) : SB_W - 2 * PAD; /* (a tablet upright: a readable width, its words grown as its cards) */ int fb = (int)(F_BODY * gk + 0.5f), nb = wide ? (ph_tabw() ? 3 : 2) : !ph_tablet() ? 3 : 4, n = nb; /* (OUSWISFLIX: a phone: three lines, then More) */ /* (a phone sideways: two lines, a tap opens the rest) */ if (D.it.description[0]) { int full = text_wrap_count(D.it.description, dw, 40, fb, 400, 0); gfx_opacity_push(da.v); n = text_draw_wrapped(D.it.description, PAD, y, dw, D.descOpen ? 40 : nb, fb, 400, WHITE_A(210), 0, ALIGN_START, dl); gfx_opacity_pop(); if (full > nb) { hit_act(PAD, y, dw, n * dl, desc_act, 0, 0); if (!D.descOpen && !ph_tablet() && !wide) { gfx_opacity_push(da.v); text_draw(T("More"), PAD, y + n * dl + 2, fb - 2, 800, WHITE_A(240), 0, dw, ALIGN_START); gfx_opacity_pop(); hit_act(PAD, y + n * dl, 200, dl + 6, desc_act, 0, 0); n++; } } if (!D.descOpen && n < nb) n = nb; }
     y += n * dl + 18; } /* (four lines' room from the start: the story fades into it) */
   if (!D.gotMeta) { for (int i = 0; i < 4; i++) ph_circle(PAD + i * 136 + 60, y + 60, 60); y += 170 + 20; } /* (their room while the details come) */
   else if (D.ncast) { /* the people: faces that slide sideways */

@@ -519,6 +519,45 @@ static void q_draw_tab(void) {
     for (int i = 0; i < ns; i++) { float ry = sy + 8 + i * rh; if (ph_pressed(fx + 8, ry, fw - 16, rh)) gfx_rrect(fx + 8, ry, fw - 16, rh, 18, WHITE_A(16));
       icon_draw("ph_search", fx + 24, ry + 20, 36, WHITE_A(110)); text_draw(Q.sug[i], fx + 76, ry + rh / 2 - text_line_height(F_BODY) / 2.0f, F_BODY, 500, TXT, 0, fw - 100, ALIGN_START); hit_act(fx + 8, ry, fw - 16, rh, sug_act, i, 0); } }
 }
+/* ---- OUSWISFLIX: Search as Apple's TV app's: before typing, coloured tiles of kinds (a tap: that kind's titles from
+   the addons' Discover catalogs); the results as a list (a small poster, the name, its kind) under All / Movies /
+   Series ---- */
+static const struct { const char *g, *ar; uint32_t c0, c1; } QG[] = {
+  { "Action", "أكشن", 0xffe0452a, 0xff7a1408 }, { "Comedy", "كوميديا", 0xfff08a24, 0xff9a3a06 }, { "Horror", "رعب", 0xff6b1414, 0xff1a0505 }, { "Drama", "دراما", 0xff2a5bd7, 0xff0c1e5a },
+  { "Family", "أطفال وعائلة", 0xffc23cc8, 0xff4a0f63 }, { "Animation", "أنمي ورسوم", 0xff2bb673, 0xff0b4a33 }, { "Thriller", "إثارة", 0xff4d4d5c, 0xff141419 }, { "Romance", "رومانسية", 0xffe0457b, 0xff5e0f2c },
+  { "Science Fiction", "خيال علمي", 0xff1fa0b8, 0xff0a3440 }, { "Crime", "جريمة", 0xff8a6a2a, 0xff2e220a }, { "Documentary", "وثائقي", 0xff6f8f3a, 0xff233311 }, { "Adventure", "مغامرة", 0xffd16b2a, 0xff4a1f08 } };
+enum { NQG = sizeof QG / sizeof QG[0] };
+static int qKind; /* the results' chip: 0 All, 1 Movies, 2 Series */
+static void qg_act(int i, int b) { (void)b; if (i < 0 || i >= NQG) return; pplat_haptic_k(HK_TICK, 0.5f);
+  for (int k = 0; k < Q.nd; k++) itemlist_clear(&Q.res[k]); Q.gen++; Q.nsug = 0; snprintf(Q.q, sizeof Q.q, "%s", QG[i].ar); qE.len = (int)strlen(Q.q); qE.cur = qE.anc = qE.len; Q.asked = Q.sugAsked = 1; Q.editing = 0; phone_keyboard(0);
+  int n = sb_disc_defs_f(Q.defs, MAXQ / 2, "movie", QG[i].g); n += sb_disc_defs_f(Q.defs + n, MAXQ - n, "series", QG[i].g); Q.nd = n; Q.got = 0; qKind = 0;
+  fprintf(stderr, "[search] kind %s: %d catalogs\n", QG[i].g, n); for (int k = 0; k < n; k++) sb_catalog(&Q.defs[k], q_got, (void *)(uintptr_t)(((Q.gen & 0xffffff) << 8) | k)); }
+static float qg_tiles(float y) { float gap = 16, w = (SB_W - 2 * PAD - gap) / 2, h = w * 0.56f;
+  text_draw(T("Browse by kind"), PAD, y, F_H2 - 2, 800, TXT, -0.3f, SB_W - 2 * PAD, ALIGN_START); y += 56;
+  for (int i = 0; i < NQG; i++) { float x = PAD + (i % 2) * (w + gap), ty = y + (i / 2) * (h + gap), pk = press_k(x, ty, w, h), sc = 1 - 0.04f * pk; gfx_scale_push(sc, sc, x + w / 2, ty + h / 2);
+    gfx_rrect_v(x, ty, w, h, 18, QG[i].c0, QG[i].c1); gfx_rrect_h(x, ty, w, h, 18, WHITE_A(26), WHITE_A(0)); gfx_ring(x, ty, w, h, 18, 1.2f, WHITE_A(30));
+    text_draw(QG[i].ar, x + 20, ty + h - 20 - text_line_height(F_BODY + 2), F_BODY + 2, 800, WHITE_A(250), 0, w - 40, ALIGN_START);
+    gfx_scale_pop(); hit_act(x, ty, w, h, qg_act, i, 0); }
+  return ((NQG + 1) / 2) * (h + gap) + 56; }
+static int so_key(int k);
+static void qr_act(int r, int i) { if (r < 0 || r >= Q.nd || i < 0 || i >= Q.res[r].n) return; Q.fr = r; Q.fi = i; Q.editing = 0; phone_keyboard(0); so_key(K_OK); }
+static void qk_act(int a, int b) { (void)b; qKind = a; Q.v.pos = 0; }
+static float q_list(float y, float top, float bot) {
+  { const char *L[3] = { T("All"), T("Movies"), T("Series") }; float x = PAD; for (int k = 0; k < 3; k++) { float tw = text_width(L[k], F_SMALL + 2, 700, 0), w = tw + 48, h = 58; int on = qKind == k;
+      if (on) gfx_rrect(x, y, w, h, h / 2, WHITE_A(240)); else gfx_rrect(x, y, w, h, h / 2, WHITE_A(26));
+      text_draw(L[k], x + 24, y + h / 2 - text_line_height(F_SMALL + 2) / 2.0f, F_SMALL + 2, 700, on ? RGB(18, 18, 18) : WHITE_A(235), 0, 0, ALIGN_LEFT); hit_act(x, y, w, h, qk_act, k, 0); x += w + 12; } y += 58 + 20; }
+  static char seen[400][24]; int ns = 0; float rh = 150, tw = 84, th = 126;
+  for (int r = 0; r < Q.nd; r++) for (int i = 0; i < Q.res[r].n; i++) { const Item *it = &Q.res[r].items[i];
+      if (qKind == 1 && strcmp(it->type, "movie")) continue; if (qKind == 2 && strcmp(it->type, "series")) continue;
+      int dup = 0; for (int k = 0; k < ns && !dup; k++) dup = !strncmp(seen[k], it->id, 23); if (dup) continue; if (ns < 400) snprintf(seen[ns++], 24, "%.23s", it->id);
+      if (y + rh > top - 10 && y < bot + 10) { if (ph_pressed(0, y, SB_W, rh)) gfx_rect(0, y, SB_W, rh, WHITE_A(14));
+        GLuint t = it->poster[0] ? img_get_shaped(it->poster, (int)tw, (int)th, 10, 1) : 0; if (!t || !ph_picture(t, PAD, y + (rh - th) / 2, tw, th, 10, WHITE_A(255))) ph_box(PAD, y + (rh - th) / 2, tw, th, 10);
+        float tx = PAD + tw + 22, ww = SB_W - PAD - tx - 10; int nl = text_wrap_count(it->name, ww, 2, F_BODY, 700, 0); float lh = 34, ty = y + rh / 2 - (nl * lh + 30) / 2;
+        text_draw_wrapped(it->name, tx, ty, ww, 2, F_BODY, 700, TXT, 0, ALIGN_START, lh);
+        { char k2[120]; const char *kd = !strcmp(it->type, "movie") ? T("Film") : !strcmp(it->type, "series") ? T("Series") : it->type; snprintf(k2, sizeof k2, "%s%s%s", kd, it->metaLine[0] ? "  \xc2\xb7  " : "", it->metaLine); text_draw(k2, tx, ty + nl * lh + 2, F_SMALL, 500, TXT2, 0, ww, ALIGN_START); }
+        gfx_rect(tx, y + rh - 1, SB_W - PAD - tx, 1, WHITE_A(20)); hit_act(0, y, SB_W, rh, qr_act, r, i); }
+      y += rh; }
+  return y; }
 static void q_draw(void) {
   if (ph_tablet()) { q_draw_tab(); return; }
   float fieldY = SB_H - (KB_H > INS_B ? KB_H : INS_B) - 18 - 88, top = INS_T + 88; /* the field rides on the keyboard */
@@ -526,14 +565,15 @@ static void q_draw(void) {
   float y = top + 10 - Q.v.pos;
   /* the rows of one kind together (every collections row next to each other, then films, series...: in the order each kind first came), each with a heading:
      the catalog's name, or, when it has no words, its kind */
-  { int ord[MAXQ], no = 0, used[MAXQ] = { 0 }; for (int i = 0; i < Q.nd; i++) if (!used[i]) for (int j = i; j < Q.nd; j++) if (!used[j] && !strcmp(Q.defs[j].type, Q.defs[i].type)) { used[j] = 1; ord[no++] = j; }
+  if (Q.q[0] && !(qLink[0] && !qLinkHint)) y = q_list(y, top, fieldY); /* OUSWISFLIX: Apple's TV app's list */
+  else if (0) { int ord[MAXQ], no = 0, used[MAXQ] = { 0 }; for (int i = 0; i < Q.nd; i++) if (!used[i]) for (int j = i; j < Q.nd; j++) if (!used[j] && !strcmp(Q.defs[j].type, Q.defs[i].type)) { used[j] = 1; ord[no++] = j; }
     for (int o = 0; o < no; o++) { int i = ord[o]; if (Q.res[i].n <= 0) continue; char t[200]; snprintf(t, sizeof t, "%s", Q.defs[i].title); int words = 0; for (char *c = t; *c; c++) if (*c != ' ' && *c != '.' && (unsigned char)*c != 0xc2 && (unsigned char)*c != 0xb7 && *c != '-') { words = 1; break; }
       if (!words) { const char *ty = Q.defs[i].type; snprintf(t, sizeof t, "%s", !strcmp(ty, "collection") ? T("Collections") : !strcmp(ty, "movie") ? T("Movies") : !strcmp(ty, "series") ? T("Series") : !strcmp(ty, "tv") || !strcmp(ty, "channel") ? T("Channels") : ty); if (t[0] >= 'a' && t[0] <= 'z') t[0] -= 32; }
       if (t[0]) { text_draw(t, PAD, y, F_H2 - 2, 800, TXT, -0.3f, SB_W - 2 * PAD, ALIGN_START); y += 52; }
       y += poster_grid(&Q.res[i], y, q_focus, i, Q.fr == i ? Q.fi : -1) + 20; } }
   if (Q.q[0] && Q.asked && Q.got < Q.nd) spinner(SB_W / 2, y + 50, 20);
   if (qLink[0] && !qLinkHint) y += link_card(PAD, y + 10, SB_W - 2 * PAD);
-  else if (!Q.q[0]) { float iy = top + (fieldY - top) * 0.35f; icon_draw("ph_search", SB_W / 2 - 50, iy, 100, WHITE_A(40)); text_draw_wrapped(T("Films, series and people, from your addons."), SB_W / 2, iy + 130, SB_W - 4 * PAD, 3, F_BODY, 500, TXT2, 0, ALIGN_CENTER, 34); }
+  else if (!Q.q[0]) y += qg_tiles(y + 6); /* OUSWISFLIX: the kinds as coloured tiles */
   else if (Q.asked && Q.got >= Q.nd) { int any = 0; /* (none asked at all: said too, never a blank page) */ for (int i = 0; i < Q.nd; i++) any += Q.res[i].n; if (!any) text_draw(T("None found"), PAD, y + 10, F_BODY, 500, TXT2, 0, 0, ALIGN_START); }
   Q.v.max = y + Q.v.pos - fieldY + 40;
   { float th = INS_T + 88; gfx_rect(0, 0, SB_W, th, col_alpha(PAGE | 0xff000000u, 0.6f)); text_draw(T("Search"), PAD, INS_T + 44 - text_line_height(F_H2) / 2.0f, F_H2, 800, TXT, -0.3f, 0, ALIGN_START); }
