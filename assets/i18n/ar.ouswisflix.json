@@ -122,5 +122,10 @@
  "Continue Watching": "متابعة المشاهدة",
  "Subtitles and sound": "الترجمة والصوت",
  "Info": "معلومات",
- "From the start": "من البداية"
+ "From the start": "من البداية",
+ "Normal": "عادي",
+ "Large text": "خط كبير",
+ "Outlined text": "خط بحدود",
+ "Transparent background": "خلفية شفافة",
+ "Speed": "السرعة"
 }

@@ -350,6 +350,21 @@ static float font_list(float x, float y, float w, int kind) { int cur = kind == 
       phit(x, y, w, h, a_font, kind, i); }
     y += h; }
   return y - y0 + 8; }
+/* OUSWISFLIX: the subtitles' menu as Apple's TV app: under the lists, four looks to pick (a tick on the one chosen), the
+   sound, and the speed, in one list (the Style/Delay tab keeps every finer setting) */
+static const char *LOOK_SIZE[4] = { "2", "4", "2", "2" }, *LOOK_BG[4] = { "0", "0", "0", ".6" }, *LOOK_OL[4] = { "#333333", "#000000", "#000000", "#000000" };
+static int look_cur(void) { const char *sz = store_get("subtitleSize", "2"), *bg = store_get("subsBgStyle", "0"), *ol = store_get("subsOutlineColor", "#000000");
+  for (int i = 0; i < 4; i++) if (!strcmp(sz, LOOK_SIZE[i]) && !strcmp(bg, LOOK_BG[i]) && !strcasecmp(ol, LOOK_OL[i])) return i; return -1; }
+static void a_look(int i, int b) { (void)b; store_set("subtitleSize", LOOK_SIZE[i]); store_set("subsBgStyle", LOOK_BG[i]); store_set("subsOutlineColor", LOOK_OL[i]); styleAt = app_now(); pplat_haptic_k(HK_PICK, 0.8f); keep(); player_tray_refresh_subs(); }
+static float sec_title(const char *t, float x, float y, float w) { y += 12; text_draw(t, x + 8, y + 12, 28, 800, ACC2, 0.5f, w - 40, ALIGN_START); return y + 60; }
+static float look_extras(float x, float y, float w) {
+  static const char *LN[4] = { "Normal", "Large text", "Outlined text", "Transparent background" }; int cur = look_cur();
+  y = sec_title(T("Style"), x, y, w); for (int i = 0; i < 4; i++) y += row_item(x, y, w, T(LN[i]), NULL, NULL, i == cur, 0, a_look, i, 0);
+  y = sec_title(T("Audio"), x, y, w); y += row_item(x, y, w, T("Audio"), NULL, "\xe2\x80\xba", 0, 0, a_panel, 3, 0);
+  y = sec_title(T("Speed"), x, y, w); { float gap = 10, cw = (w - 5 * gap) / 6, h = 70; if (y + h > 0 && y < SB_H) for (int i = 0; i < 6; i++) { float cx = x + i * (cw + gap); int on = fabsf(speed - SPEEDS[i]) < 0.01f; char l[16]; snprintf(l, sizeof l, "%g\xc3\x97", SPEEDS[i]);
+      float pk = ppress(cx, y, cw, h); gfx_rrect(cx, y, cw, h, h / 2, on ? WHITE_A(240) : WHITE_A(pk > 0 ? (int)(14 + 20 * pk) : 12)); text_draw(l, cx + cw / 2, y + h / 2 - text_line_height(26) / 2.0f, 26, 800, on ? RGB(14, 12, 20) : WHITE_A(230), 0, 0, ALIGN_CENTER); phit(cx, y, cw, h, a_speed, i, 0); }
+    y += h + 16; }
+  return y; }
 /* one of the tray's columns, from y down: its title, then its rows; returns where it ends */
 static float col_draw(int c, float x, float y, float w, float lt) {
   if (c >= 0) { const char *ct = player_tray_coltitle(c); if (ct[0]) { y += 12; text_draw(ct, x + 8, y + 12, 28, 800, ACC2, 0.5f, w - 120, ALIGN_START); const char *cv = player_tray_colvalue(c); if (cv[0]) text_draw(cv, x + w - 12, y + 12, 28, 700, ACC2, 0, 0, ALIGN_END); y += 60; } }
@@ -514,7 +529,9 @@ static void panel_draw_in(void) {
       else if (k == 1) { ph_box(x, y, w, 110, 22); y += 120; }
       else if (k == 0 && (srcF >= 0 || !shown)) { text_draw_wrapped(nm, x + 10, y + 10, w - 20, 3, 24, 500, WHITE_A(150), 0, ALIGN_START, 30); y += 80; } } }
   else if (tk) { int nc = player_tray_ncols();
-    if (tk == 4 && nc >= 2) { float cw = (w - 16) / 2; int l = -1, r = -1;
+    int lookTab = tk == 4 && !subStyle && (ntabs <= 1 || player_tray_tab() < ntabs - 1) && !ph_tablet(); /* OUSWISFLIX: the lists one under another, then the looks, the sound, the speed */
+    if (lookTab) { for (int c = 0; c < nc; c++) y = col_draw(c, x, y, w, lt); y = look_extras(x, y, w); }
+    else if (tk == 4 && nc >= 2) { float cw = (w - 16) / 2; int l = -1, r = -1;
       if (nc == 2) { l = 0; r = 1; } /* each tab's two columns side by side: the lists, or the style and the delay */
       else if (subStyle) { l = nc - 2; r = nc - 1; } /* (a trailer) style and delay side by side */
       else if (nc == 4) { l = 0; r = 1; } /* the file's and OpenSubtitles' (or the languages and theirs) side by side */
