@@ -64,6 +64,7 @@ static float sw_k(void) { if (!swOn) return 1; if (!swReadyAt) return 0; float k
 /* OUSWISFLIX: a picture that will not come (an addon's or TMDB's server gone, or none given) gives way to the next one
    that might: the title's other pictures, then IMDb's from metahub (as Stremio's own apps): never a grey box when
    any picture of the title is there to be had */
+static int heroUp; /* OUSWISFLIX: the spotlight's picture is up: the start picture may go */
 static const char *ox_pick(const char *const *c, int n, int w, int h, float r, int fit) { for (int i = 0; i < n; i++) { const char *u = c[i]; if (!u || !*u) continue;
     if (img_failed(u) || (w > 0 && img_shaped_failed(u, w, h, r, fit))) continue; return u; } return NULL; }
 static const char *ox_mh(const Item *it, const char *kind, char *buf, size_t cap) { if (strncmp(it->id, "tt", 2)) return NULL; snprintf(buf, cap, "https://images.metahub.space/%s/medium/%s/img", kind, it->id); return buf; }
@@ -97,7 +98,7 @@ static float feat_draw(float y) {
     for (int q = 0; q < 2; q++) { int i = i0 + q; if (i >= F.n || (q == 1 && t < 0.003f)) continue; const Item *hi = &F.it[i]; char buf[600];
       const cJSON *hm = sb_meta_cached(hi->type, hi->id); Item full; if (hm) { sb_fill_item(&full, hm, hi->type); if (!full.poster[0]) snprintf(full.poster, sizeof full.poster, "%s", hi->poster); } else full = *hi;
       const char *bg = sb_bg_mid(&full, buf, sizeof buf); { char mb[300]; static char pk[600]; const char *c[4] = { bg, full.background, full.poster, ox_mh(hi, "background", mb, sizeof mb) }; const char *u = ox_pick(c, 4, (int)W, (int)bh, 0, ffit); if (u && u != bg) { snprintf(pk, sizeof pk, "%s", u); bg = pk; } }
-      GLuint tx = bg && *bg ? img_get_shaped(bg, (int)W, (int)bh, 0, ffit) : 0; if (i == F.idx && bg) { snprintf(keepUrl, sizeof keepUrl, "%s", bg); keepW = (int)W; keepH = (int)bh; keepFit = ffit; } float k = q ? 1.05f - 0.05f * t : 1 + 0.03f * t; /* the old one drifts a little closer, the new settles in */
+      GLuint tx = bg && *bg ? img_get_shaped(bg, (int)W, (int)bh, 0, ffit) : 0; if (tx && i == F.idx) heroUp = 1; if (i == F.idx && bg) { snprintf(keepUrl, sizeof keepUrl, "%s", bg); keepW = (int)W; keepH = (int)bh; keepFit = ffit; } float k = q ? 1.05f - 0.05f * t : 1 + 0.03f * t; /* the old one drifts a little closer, the new settles in */
       gfx_opacity_push(q ? t : 1); gfx_scale_push(k, k, W / 2, y + hh / 2); if (!tx || !ph_picture(tx, 0, py - boff, W, bh, 0, WHITE_A((int)(255 * (1 - 0.7f * gone))))) ph_box(0, y, W, hh, 0); gfx_scale_pop(); gfx_opacity_pop(); } }
   { int nx = (F.idx + 1) % F.n; if (nx != F.idx) { const Item *ni = &F.it[nx]; const cJSON *nm = sb_meta_cached(ni->type, ni->id); Item nf; if (nm) sb_fill_item(&nf, nm, ni->type); else nf = *ni; char nb[600]; const char *nbg = sb_bg_mid(&nf, nb, sizeof nb); if (nbg && *nbg) img_get_shaped(nbg, (int)W, (int)bh, 0, ffit); } } /* the next title's picture asked ahead: on a big screen it takes a moment, and it is there when its turn comes */
   gfx_opacity_pop();
@@ -250,7 +251,7 @@ static float nf_banner(float y) {
   const TmdbLoc *L = tmdb_loc(hi->type, hi->id, 1); /* OUSWISFLIX: the title in the app's language when TMDB has it: its poster, logo and name */
   char bb[600], mh[300]; const char *cand[5] = { L && L->poster && *L->poster ? L->poster : "", full.poster, hi->poster, ox_mh(hi, "poster", mh, sizeof mh), sb_bg_mid(&full, bb, sizeof bb) }; GLuint tx = 0; /* (OUSWISFLIX: IMDb's poster from metahub too) */
   for (int q = 0; q < 5 && !tx; q++) { const char *pic = cand[q]; if (!pic || !*pic || (q == 2 && !strcmp(pic, full.poster))) continue;
-    tx = img_get_shaped(pic, (int)cw, (int)ch, r, 1); if (!tx && !img_shaped_failed(pic, (int)cw, (int)ch, r, 1)) break; } /* (still coming: wait for it, the placeholder meanwhile) */
+    tx = img_get_shaped(pic, (int)cw, (int)ch, r, 1); if (!tx && !img_shaped_failed(pic, (int)cw, (int)ch, r, 1)) break; } if (tx) heroUp = 1; /* (still coming: wait for it, the placeholder meanwhile) */
   if (!tx || !ph_picture(tx, cx, y, cw, ch, r, WHITE_A(255))) ph_box(cx, y, cw, ch, r);
   /* its foot darkened for its words, in steps (no edge where a straight fade ends) */
   gfx_rrect_v(cx, y, cw, ch, r, BLACK_A(0), BLACK_A(120)); gfx_rrect_v(cx, y + ch * 0.45f, cw, ch * 0.55f, r, BLACK_A(0), BLACK_A(170)); /* (whole shapes, each its own rounding: no steps, no seams) */
@@ -465,7 +466,9 @@ void board_from_bar(void) {}
 void lib_from_bar(void) {}
 void tabs_warm_tick(void) {}
 /* the splash waits for Home's first rows; the screensaver and the background trailer ask the boards */
-int board_home_ready(void) { Board *b = &B[0]; for (int i = 0; i < b->n; i++) if (b->rows[i].got) return 1; return b->n == 0; }
+int board_home_ready(void) { Board *b = &B[0]; int got = 0; for (int i = 0; i < b->n; i++) if (b->rows[i].got) got++; if (b->n == 0) return 1;
+  if (nf_on()) return heroUp && (got >= 3 || got == b->n); /* OUSWISFLIX: the start picture stays until the spotlight's picture and the first rows are in (15 s at most) */
+  return got > 0; }
 int board_spot_up(void) { return 0; }
 int board_saver_items(Item *out, int max) { Board *b = &B[0]; int n = 0; for (int i = 0; i < b->n && n < max; i++) for (int k = 0; k < b->rows[i].list.n && n < max && k < 8; k++) out[n++] = b->rows[i].list.items[k]; return n; }
 /* titles from Home's first poster rows (Discover's when Home has none) and the first row's name: the guide's and

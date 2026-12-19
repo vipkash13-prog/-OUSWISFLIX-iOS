@@ -29,7 +29,7 @@ shoot tabs 150 "80:key cmd+2,125:key cmd+3,170:key cmd+f,215:key cmd+w,225:key c
 # OUSWISFLIX: Search's kinds and a kind's page (a tap on the first tile), then the player over a film (the preview's own stand-in for a stream): its controls, Info, the subtitles' menu
 shoot genre 150 "80:key cmd+f,165:mclick 534 389" "160:$OUT/9-search-kinds.png,235:$OUT/10-kind-page.png"
 # the start picture from the first frames (it stays until Home is ready)
-shoot splash 40 "300:mmove 1 1" "2:$OUT/0-splash.png,8:$OUT/0-splash-2.png"
+shoot splash 40 "300:mmove 1 1" "6:$OUT/0-splash.png,24:$OUT/0-splash-2.png"
 # OUSWISFLIX: the sources of a known film and a known series (episode 1), as the title page's button opens them, with
 # public stream addons installed (the preview has no account): their list as it stands after about a minute
 ADDONS="https://torrentio.strem.fun/manifest.json https://thepiratebay-plus.strem.fun/manifest.json https://mediafusion.elfhosted.com/manifest.json"
