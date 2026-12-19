@@ -1,0 +1,83 @@
+[ctx] audio out ?, digital ?, passthrough ?
+[ctx] tv maxRes=? hdr=? dv=? dts=untested truehd=? av1=? | dv lessons: 8.1 in HLS ?, 5 in HLS ?, HEVC in HLS ? | dtsMode=auto dv7Convert=true
+[ctx] sink the TV's own configs: ?
+[ctx] picture the TV's own configs: ? · no film yet
+[start] 0 MB of RAM, drawing size full
+[start] Mac preview window 393x852 drawable 393x852
+[phone] layout 640x1387 for 393x852, bars 96 / 55
+[gfx] Apple Inc. | Apple Software Renderer | 2.1 APPLE-21.1.1
+[cache] 45105 MB free: the cache kept under 400 MB
+[text] 258 flag pictures
+[prev] no converter library
+[home] 4 rows asked
+[loop] start, signed in: 0, Trakt: 0
+[ev] type=512 sc=0 sym=0 win=3
+[ctx] usb none
+[ctx] storage no torrent window yet · RAM ?, CPUs ? · moved 0 time(s)
+[dl] no engine (dlopen(libsbdl.dylib, 0x0002): tried: 'libsbdl.dylib' (no such file), '/System/Volumes/Preboot/Cryptexes/OSlibsbdl.dylib' (no such file), '/usr/lib/libsbdl.dylib' (no such file, not in dyld cache), 'libsbdl.dylib' (no such file)): the plain downloader
+[frame] pictures: 0 queued, 22 to upload
+[frame] 1 drawn, 0 fps, 0 MB of pictures, cpu 524.0 ms (pumps 21.0 tick 98.0 draw 344.0 flush 82.0 evict 0.0), swap 0.0 ms, 17 calls 189 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 450.3 ms per frame; text: lines 5.0 ms, widths 2.0 ms, 2 rasterised, 10 shaped, 5 lookups (per frame over 1)
+[mem] app 122 MB (swap -1) · TV free 4096 MB · pictures 0 of 96 MB · textures 6 MB in 7 (kept for reuse 0 MB) · home
+[img] fetches 0 (new connections 0) · decoded from net 0, kept original 22, kept thumbnail 0 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 0 ms p95 0 ms (0)
+[frame] pictures: 0 queued, 38 to upload
+[frame] 10 drawn, 4 fps, 5 MB of pictures, cpu 66.3 ms (pumps 0.7 tick 0.1 draw 62.2 flush 4.0 evict 0.0), swap 0.1 ms, 7 calls 330 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 65.5 ms per frame; text: lines 15.3 ms, widths 0.2 ms, 20 rasterised, 23 shaped, 264 lookups (per frame over 9)
+[cast] 0 TV(s) answered, 0 listed
+[start] ready in 10494 ms
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/1-home.png
+[update] could not check (HTTP 403)
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/2-home-rows.png
+[meta] series tt16358384: cinemeta answered its page in 191 ms
+[meta] series tt16358384: cinemeta answered its page in 149 ms
+[reviews] wikidata for series|tt16358384|0|0: status 200, 89 bytes
+[reviews] tmdb reviews for series|tt16358384|0|0: status 200, 7989 bytes
+[reviews] tmdb vote for series|tt16358384|0|0: status 200, 4923 bytes
+[credits] 60 people
+[coll] Wikidata: 1 titles asked, 0 in a collection
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/3-title.png
+[mem] app 274 MB (swap -1) · TV free 4096 MB · pictures 55 of 96 MB · textures 65 MB in 74 (kept for reuse 0 MB) · title
+[img] fetches 63 (new connections 22) · decoded from net 40, kept original 24, kept thumbnail 3 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2273 ms p95 12413 ms (49)
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/4-title-down.png
+[perf] low frame rate on detail: 8 fps against 60 for 10 s
+[frame] pictures: 0 queued, 0 to upload
+[frame] 300 drawn, 8 fps, 55 MB of pictures, cpu 93.0 ms (pumps 0.2 tick 0.1 draw 90.2 flush 2.6 evict 0.0), swap 0.0 ms, 75 calls 258 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 92.2 ms per frame; text: lines 0.5 ms, widths 0.0 ms, 111 rasterised, 563 shaped, 21208 lookups (per frame over 290)
+[cast] 0 TV(s) answered, 0 listed
+[mem] app 274 MB (swap -1) · TV free 4096 MB · pictures 55 of 96 MB · textures 65 MB in 74 (kept for reuse 0 MB) · title
+[img] fetches 63 (new connections 22) · decoded from net 40, kept original 24, kept thumbnail 3 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2273 ms p95 12413 ms (49)
+[perf] a hiccup: 6 fps at the lowest, 30 s, detail
+[frame] pictures: 0 queued, 0 to upload
+[frame] 600 drawn, 7 fps, 55 MB of pictures, cpu 98.1 ms (pumps 0.2 tick 0.0 draw 98.0 flush 0.1 evict 0.0), swap 0.0 ms, 75 calls 258 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 97.0 ms per frame; text: lines 0.0 ms, widths 0.0 ms, 0 rasterised, 0 shaped, 34200 lookups (per frame over 300)
+[mem] app 274 MB (swap -1) · TV free 4096 MB · pictures 55 of 96 MB · textures 65 MB in 74 (kept for reuse 0 MB) · title
+[img] fetches 63 (new connections 22) · decoded from net 40, kept original 24, kept thumbnail 3 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2273 ms p95 12413 ms (49)
+[cast] 0 TV(s) answered, 0 listed
+[mem] app 274 MB (swap -1) · TV free 4096 MB · pictures 55 of 96 MB · textures 65 MB in 74 (kept for reuse 0 MB) · title
+[img] fetches 63 (new connections 22) · decoded from net 40, kept original 24, kept thumbnail 3 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2273 ms p95 12413 ms (49)
+[cast] 0 TV(s) answered, 0 listed
+[frame] pictures: 0 queued, 0 to upload
+[frame] 900 drawn, 7 fps, 55 MB of pictures, cpu 116.9 ms (pumps 0.2 tick 0.1 draw 116.7 flush 0.1 evict 0.0), swap 0.0 ms, 75 calls 258 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 115.4 ms per frame; text: lines 0.1 ms, widths 0.0 ms, 0 rasterised, 0 shaped, 34200 lookups (per frame over 300)
+[mem] app 274 MB (swap -1) · TV free 4096 MB · pictures 55 of 96 MB · textures 65 MB in 74 (kept for reuse 0 MB) · title
+[img] fetches 63 (new connections 22) · decoded from net 40, kept original 24, kept thumbnail 3 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2273 ms p95 12413 ms (49)
+0   stremioorigin-phone                 0x00000001010457e0 on_alarm + 28
+1   stremioorigin-phone                 0x0000000100ebf988 on_signal + 1448
+2   libsystem_platform.dylib            0x000000018a93d6a4 _sigtramp + 56
+3   GLEngine                            0x00000001eb1270ec gleUpdateDeferredState + 2164
+4   GLEngine                            0x00000001eb12a7f8 gleDoDrawDispatchCore + 392
+5   GLEngine                            0x00000001eb10fdb4 glDrawArrays_IMM_Exec + 268
+6   stremioorigin-phone                 0x0000000100f921a0 gfx_flush + 1224
+7   stremioorigin-phone                 0x0000000100f971b4 gfx_target_end + 44
+8   stremioorigin-phone                 0x0000000101086d90 glass_band + 656
+9   stremioorigin-phone                 0x000000010108107c bar_draw_in + 1164
+10  stremioorigin-phone                 0x0000000101080be0 phone_bar_draw + 228
+11  stremioorigin-phone                 0x0000000100ebc178 page_draw + 3900
+12  stremioorigin-phone                 0x0000000100ebaf24 app_draw + 896
+13  stremioorigin-phone                 0x0000000101044a8c main + 9748
+14  dyld                                0x000000018a562b98 start + 6076
