@@ -28,6 +28,17 @@ shoot home 170 "95:mwheel 360 900 0 -6,128:mwheel 360 900 0 14,150:mclick 360 60
 shoot tabs 150 "80:key cmd+2,125:key cmd+3,170:key cmd+f,215:key cmd+w,225:key cmd+comma" "120:$OUT/5-library.png,165:$OUT/6-downloads.png,210:$OUT/7-search.png,260:$OUT/8-settings.png"
 # OUSWISFLIX: Search's kinds and a kind's page (a tap on the first tile), then the player over a film (the preview's own stand-in for a stream): its controls, Info, the subtitles' menu
 shoot genre 150 "80:key cmd+f,165:mclick 534 389" "160:$OUT/9-search-kinds.png,235:$OUT/10-kind-page.png"
+# the start picture from the first frames (it stays until Home is ready)
+shoot splash 40 "300:mmove 1 1" "2:$OUT/0-splash.png,8:$OUT/0-splash-2.png"
+# OUSWISFLIX: the sources of a known film and a known series (episode 1), as the title page's button opens them, with
+# public stream addons installed (the preview has no account): their list as it stands after about a minute
+ADDONS="https://torrentio.strem.fun/manifest.json https://thepiratebay-plus.strem.fun/manifest.json https://mediafusion.elfhosted.com/manifest.json"
+shoots() { local name="$1" secs="$2" open="$3" shots="$4"
+  ( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=393x852 SB_DENSITY=2 SB_INSETS=59,34 SB_ALARM="$secs" \
+      SB_ADDONS="$ADDONS" SB_OPEN="$open" SB_OPEN_AT=60 SB_STREAMS_AT=110 SB_SCRIPT="900:mmove 1 1" SB_SHOTS="$shots" ./build/phone-mac/stremioorigin-phone > "$OUT/$name.log" 2>&1 ) || true
+  echo "== $name: $(ls "$OUT" | grep -c png) pictures so far"; }
+shoots srcmovie 140 "detail:movie:tt0468569" "105:$OUT/15-film-page.png,200:$OUT/16-film-sources.png,330:$OUT/17-film-sources-later.png"
+shoots srcseries 140 "detail:series:tt0903747" "105:$OUT/18-series-page.png,200:$OUT/19-series-sources.png,330:$OUT/20-series-sources-later.png"
 shootp() { local name="$1" secs="$2" script="$3" shots="$4"
   ( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=852x393 SB_DENSITY=2 SB_INSETS=0,21 SB_SAFE_SIDES=59,59 SB_ALARM="$secs" SB_PLAY="http://127.0.0.1:9/film.mp4" SB_PLAY_AT=70 SB_PLAY_TITLE="Film" SB_VID_DUR=3600 SB_VID_SUBS=1 \
       SB_SCRIPT="$script" SB_SHOTS="$shots" ./build/phone-mac/stremioorigin-phone > "$OUT/$name.log" 2>&1 ) || true

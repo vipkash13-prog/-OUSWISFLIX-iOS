@@ -77,18 +77,21 @@ typedef struct Req {
   int size; double total;  /* net_size: only the headers are read */
   int file;                /* net_file: url is a local path */
   double startMs;          /* when a worker took it (monotonic ms): net_running_ms */
+  int stream;              /* OUSWISFLIX: a stream addon's answer: on workers of its own */
   struct Req *next;
 } Req;
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
-static Req *queue, *queueTail, *slowQ, *slowTail, *finished, *inflight[17], *fqueue, *fqueueTail;
+static Req *queue, *queueTail, *slowQ, *slowTail, *finished, *inflight[25], *fqueue, *fqueueTail, *strQ, *strTail;
 static pthread_cond_t slowCv = PTHREAD_COND_INITIALIZER;
 static pthread_cond_t fcv = PTHREAD_COND_INITIALIZER;
 static unsigned nextId = 1; static int npending;
-#define WORKERS 17  /* 0-4 take the quick requests (catalogs, details, the account); 5-16 the slow ones (OUSWISFLIX: twelve, not six: every home row waits up to 45 s there, and rows stood grey behind slow addons) (stream addons, up to
+#define WORKERS 25  /* (OUSWISFLIX: 17-24 only for the stream addons: Home's many rows and kinds' pictures never keep the sources waiting) */ /* 0-4 take the quick requests (catalogs, details, the account); 5-16 the slow ones (OUSWISFLIX: twelve, not six: every home row waits up to 45 s there, and rows stood grey behind slow addons) (stream addons, up to
                        60 s each): details never wait behind a debrid addon thinking. Six, not three: the official apps ask
                        every stream addon at once, and three made the fourth addon onward wait behind the slow ones */
 #define SLOW0 5
+#define STR0 17
+static pthread_cond_t strCv = PTHREAD_COND_INITIALIZER;
 
 static size_t on_data(char *p, size_t s, size_t n, void *ud) {
   Req *r = ud; size_t add = s * n;
@@ -239,8 +242,8 @@ static void *worker(void *arg) { plat_thread_background(5);
   int slot = (int)(size_t)arg;
   for (;;) {
     pthread_mutex_lock(&mu);
-    if (slot >= SLOW0) while (!slowQ) pthread_cond_wait(&slowCv, &mu); else while (!queue) pthread_cond_wait(&cv, &mu);
-    Req *r; if (slot >= SLOW0) { r = slowQ; slowQ = r->next; if (!slowQ) slowTail = NULL; } else { r = queue; queue = r->next; if (!queue) queueTail = NULL; }
+    if (slot >= STR0) while (!strQ) pthread_cond_wait(&strCv, &mu); else if (slot >= SLOW0) while (!slowQ) pthread_cond_wait(&slowCv, &mu); else while (!queue) pthread_cond_wait(&cv, &mu);
+    Req *r; if (slot >= STR0) { r = strQ; strQ = r->next; if (!strQ) strTail = NULL; } else if (slot >= SLOW0) { r = slowQ; slowQ = r->next; if (!slowQ) slowTail = NULL; } else { r = queue; queue = r->next; if (!queue) queueTail = NULL; }
     r->next = NULL; inflight[slot] = r; { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); r->startMs = ts.tv_sec * 1e3 + ts.tv_nsec / 1e6; }
     pthread_mutex_unlock(&mu);
     if (!r->cancelled) { perform(r);
@@ -293,6 +296,7 @@ int net_init(const char *ca) {
   return 1;
 }
 static void push_req(Req *r) { /* under mu */
+  if (r->stream) { if (strTail) strTail->next = r; else strQ = r; strTail = r; pthread_cond_signal(&strCv); return; }
   if (r->timeoutMs > 20000) { if (slowTail) slowTail->next = r; else slowQ = r; slowTail = r; pthread_cond_signal(&slowCv); }
   else { if (queueTail) queueTail->next = r; else queue = r; queueTail = r; pthread_cond_signal(&cv); }
 }
@@ -311,6 +315,8 @@ static unsigned enqueue_c(const char *url, const char *hdr, const char *post, co
 static unsigned enqueue_t(const char *url, const char *hdr, const char *post, long timeoutMs, NetCb cb, void *ud) { return enqueue_x(url, hdr, post, NULL, timeoutMs, 0, cb, ud); }
 static unsigned enqueue(const char *url, const char *hdr, const char *post, NetCb cb, void *ud) { return enqueue_t(url, hdr, post, 0, cb, ud); }
 unsigned net_get_timeout(const char *url, int timeoutMs, NetCb cb, void *ud) { return enqueue_t(url, NULL, NULL, timeoutMs, cb, ud); }
+unsigned net_get_stream(const char *url, int timeoutMs, NetCb cb, void *ud) { Req *r = calloc(1, sizeof *r); r->url = strdup(url); r->cb = cb; r->ud = ud; r->timeoutMs = timeoutMs; r->stream = 1;
+  pthread_mutex_lock(&mu); r->id = nextId++; push_req(r); npending++; pthread_mutex_unlock(&mu); return r->id; }
 unsigned net_get(const char *url, NetCb cb, void *ud) { return enqueue(url, NULL, NULL, cb, ud); }
 unsigned net_get_hdr(const char *url, const char *hdr, NetCb cb, void *ud) { return enqueue(url, hdr, NULL, cb, ud); }
 unsigned net_size(const char *url, NetCb cb, void *ud) { return enqueue_x(url, NULL, NULL, NULL, 10000, 1, cb, ud); }
@@ -330,6 +336,7 @@ void net_cancel(unsigned id) {
   pthread_mutex_lock(&mu);
   for (Req *r = queue; r; r = r->next) if (r->id == id) r->cancelled = 1;
   for (Req *r = slowQ; r; r = r->next) if (r->id == id) r->cancelled = 1;
+  for (Req *r = strQ; r; r = r->next) if (r->id == id) r->cancelled = 1;
   for (Req *r = fqueue; r; r = r->next) if (r->id == id) r->cancelled = 1;
   for (int i = 0; i < WORKERS; i++) if (inflight[i] && inflight[i]->id == id) inflight[i]->cancelled = 1;
   for (Req *r = finished; r; r = r->next) if (r->id == id) r->cancelled = 1;

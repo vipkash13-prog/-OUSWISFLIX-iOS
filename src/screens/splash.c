@@ -28,7 +28,11 @@ static int on, waitHome, gone; static float outS; static Orbs orbs; static doubl
    Home is revealed complete, never with empty cards; 2.5 s at most (a slow network), 9 s right after signing in (nothing cached yet) */
 void splash_start(int waitForHome, double signedInAt) {
   int justSignedIn = signedInAt > 0; signedAt = signedInAt;
-  on = 1; gone = 0; waitHome = waitForHome; memset(&orbs, 0, sizeof orbs); orbs_place(&orbs, 0, 2.2f); /* (drawn in close, then let go) */ t0 = justSignedIn ? app_now() - 2 : app_now(); cap = justSignedIn ? 9.0 : 2.5; outS = 1; /* the restart after signing in: already up, no second entrance */
+  on = 1; gone = 0; waitHome = waitForHome; memset(&orbs, 0, sizeof orbs); orbs_place(&orbs, 0, 2.2f); /* (drawn in close, then let go) */ t0 = justSignedIn ? app_now() - 2 : app_now(); cap = justSignedIn ? 9.0 : 2.5;
+#ifdef SB_PHONE
+  if (!justSignedIn) cap = 15.0; /* OUSWISFLIX: the start picture stays until Home is ready (its rows and pictures in), 15 s at most */
+#endif
+ outS = 1; /* the restart after signing in: already up, no second entrance */
   }
 static void splash_end(void) {
   if (gone) return; gone = 1; timer_start(&out, 0.5f); app_splash_done = 1;
@@ -50,11 +54,14 @@ void splash_tick(float dt) {
 /* OUSWISFLIX (the phone): the start picture (assets/ox_splash.jpg), filling the screen, fading in from black, up two
    seconds at least, fading out; a touch anywhere skips it */
 static void skip_act(int a, int b) { (void)a; (void)b; if (on && !gone) splash_end(); }
+static int picUp; /* the picture drawn: the system's cover (the same picture) can go, with no black between */
+int splash_pic_ready(void) { return picUp || !on; }
 static void ox_splash_draw(void) {
-  float t = (float)(app_now() - t0), lv = gone ? ease_apply(EASE_CSS_EASE, timer_x(&out)) : 0, fin = ease_apply(EASE_IN_OUT, t / 0.8f), a = fin * (1 - lv);
+  float lv = gone ? ease_apply(EASE_CSS_EASE, timer_x(&out)) : 0, fin = 1, a = fin * (1 - lv); /* (OUSWISFLIX: there at once, as the cover under it showed it from the launch) */
   gfx_opacity_push(1 - lv); gfx_rect(0, 0, SB_W, SB_H, 0xff000000u); gfx_opacity_pop();
   static char u[1100]; if (!u[0]) snprintf(u, sizeof u, "file://%s/ox_splash.jpg", plat_asset_dir());
   float asp = 0; GLuint tex = img_get(u, 1290, 2796, &asp);
+  if (tex) picUp = 1;
   if (tex && a > 0.001f) { if (asp <= 0) asp = 1290.0f / 2796.0f; float w = SB_W, h = w / asp; if (h < SB_H) { h = SB_H; w = h * asp; } float s = 1.03f - 0.03f * fin + 0.02f * lv;
     gfx_scale_push(s, s, SB_W / 2, SB_H / 2); gfx_opacity_push(a); gfx_image(tex, SB_W / 2 - w / 2, SB_H / 2 - h / 2, w, h, 0, WHITE_A(255), 0, 0, 1, 1); gfx_opacity_pop(); gfx_scale_pop(); }
   hit_shield(0, 0, SB_W, SB_H); if (!gone) hit_act(0, 0, SB_W, SB_H, skip_act, 0, 0); }

@@ -115,14 +115,21 @@ static int place_k(void) { const cJSON *st = js_obj(lib_get(D.it.id), "state"); 
   for (int k = 0; k < D.ne; k++) if (D.eps[k].sn > 0) return k; return D.ne ? 0 : -1; }
 static int resumes(const char *vid) { const cJSON *st = js_obj(lib_get(D.it.id), "state"); return st && js_num(st, "timeOffset", 0) > 60000 && (!is_series() || !strcmp(js_str(st, "video_id", ""), vid)); }
 static void ep_name(int k, char *nm, size_t c) { snprintf(nm, c, "S%d E%d  %s", D.eps[k].sn, D.eps[k].ep, D.eps[k].name); }
-static void open_streams_for_play(void) { if (!is_series()) { ph_streams_pick(&D.it, D.it.id, NULL); return; }
-  int k = place_k(); if (k < 0) return; char nm[300]; ep_name(k, nm, sizeof nm); ph_streams_pick(&D.it, D.eps[k].id, nm); }
+/* OUSWISFLIX: the id the stream addons are asked for is IMDb's ("tt…", and "tt…:season:episode" for an episode), as the
+   stream addons know it: a title from a TMDB catalog ("tmdb:603") is asked by the IMDb id its details give */
+static const char *imdb_of_meta(void) { const char *m = js_str(D.meta, "imdb_id", js_str(D.meta, "imdbId", "")); if (!strncmp(m, "tt", 2)) return m;
+  const char *id = js_str(D.meta, "id", ""); return !strncmp(id, "tt", 2) ? id : NULL; }
+static const char *svid_movie(void) { static char o[SB_VID]; const char *t = imdb_of_meta(); if (strncmp(D.it.id, "tt", 2) && !strncmp(D.it.id, "tmdb:", 5) && t) { snprintf(o, sizeof o, "%s", t); return o; } return D.it.id; }
+static const char *svid_ep(int k) { static char o[SB_VID]; const Ep *e = &D.eps[k]; const char *t = imdb_of_meta();
+  if (!strncmp(e->id, "tmdb:", 5) && t && e->sn >= 0 && e->ep > 0) { snprintf(o, sizeof o, "%s:%d:%d", t, e->sn, e->ep); return o; } return e->id; }
+static void open_streams_for_play(void) { if (!is_series()) { ph_streams_pick(&D.it, svid_movie(), NULL); return; }
+  int k = place_k(); if (k < 0) return; char nm[300]; ep_name(k, nm, sizeof nm); ph_streams_pick(&D.it, svid_ep(k), nm); }
 void title_play(int a, int b) { (void)a; (void)b; if (hold_ended()) return;
   if (!D.gotMeta) { D.openStreams = 1; return; }
   extern int best_on(void); extern void player_choose_best(const char *type, const char *id, const char *vid);
-  if (!is_series()) { if (best_on()) player_choose_best(D.it.type, D.it.id, D.it.id); else ph_streams_show(&D.it, D.it.id, NULL); return; } /* the best fit at once when that is on */
+  if (!is_series()) { if (best_on()) player_choose_best(D.it.type, D.it.id, svid_movie()); else ph_streams_show(&D.it, svid_movie(), NULL); return; } /* the best fit at once when that is on */
   int k = place_k(); if (k < 0) return; char nm[300]; ep_name(k, nm, sizeof nm);
-  if (best_on()) player_choose_best(D.it.type, D.it.id, D.eps[k].id); else ph_streams_show(&D.it, D.eps[k].id, nm);
+  if (best_on()) player_choose_best(D.it.type, D.it.id, svid_ep(k)); else ph_streams_show(&D.it, svid_ep(k), nm);
 }
 static void resume_act(int a, int b) { (void)a; (void)b; if (hold_ended()) return; Item it = D.it; CwInfo ci; memset(&ci, 0, sizeof ci);
   if (is_series()) { int k = place_k(); if (k < 0 || !resumes(D.eps[k].id)) { title_play(0, 0); return; } snprintf(ci.vid, sizeof ci.vid, "%s", D.eps[k].id); } else { if (!resumes(it.id)) { title_play(0, 0); return; } snprintf(ci.vid, sizeof ci.vid, "%s", it.id); }
@@ -261,7 +268,7 @@ static void season_tap(int i, int b) { (void)b; season_pick(i); }
 static int ep_unaired(int k) { static char today[11]; static double tAt = -99; if (app_now() - tAt > 60) { tAt = app_now(); time_t t0 = time(NULL); struct tm tm_; localtime_r(&t0, &tm_); strftime(today, sizeof today, "%Y-%m-%d", &tm_); } return D.eps[k].date[0] && strcmp(D.eps[k].date, today) > 0; }
 static int ep_hid(int k) { if (!spoil_mode() || k < 0 || k >= D.ne || !D.eps[k].sn) return 0;
   if (ep_unaired(k) && (!*js_str(D.eps[k].v, "thumbnail", "") || !spoil_blurable(D.eps[k].thumb))) return 0; /* (not out yet: hidden only when it has a still of its own, which gives it away as an aired one's does; none: nothing to give away, as the TV) */ int nk = place_k(); return spoil_hidden(D.it.id, D.eps[k].id, D.watched ? D.watched[k] : 0, nk >= 0 ? D.eps[nk].id : NULL); }
-static void ep_act(int k, int b) { (void)b; if (k < 0 || k >= D.ne || hold_ended()) return; if (ep_hid(k)) { spoil_reveal(D.eps[k].id); pplat_haptic_k(HK_TICK, 0.6f); return; } Ep *e = &D.eps[k]; char nm[300]; snprintf(nm, sizeof nm, "S%d E%d  %s", e->sn, e->ep, e->name); extern int best_on(void); extern void player_choose_best(const char *type, const char *id, const char *vid); if (best_on()) player_choose_best(D.it.type, D.it.id, e->id); else ph_streams_show(&D.it, e->id, nm); } /* the best fit at once when that is on */
+static void ep_act(int k, int b) { (void)b; if (k < 0 || k >= D.ne || hold_ended()) return; if (ep_hid(k)) { spoil_reveal(D.eps[k].id); pplat_haptic_k(HK_TICK, 0.6f); return; } Ep *e = &D.eps[k]; char nm[300]; snprintf(nm, sizeof nm, "S%d E%d  %s", e->sn, e->ep, e->name); extern int best_on(void); extern void player_choose_best(const char *type, const char *id, const char *vid); if (best_on()) player_choose_best(D.it.type, D.it.id, svid_ep(k)); else ph_streams_show(&D.it, svid_ep(k), nm); } /* the best fit at once when that is on */
 
 /* an episode: its still, its number and name, its date, its download, its story. A phone: a line across the page, the
    still at its left, its story under it all (opening as it is shown clear); a tablet: a card of the season's grid, cw
@@ -291,7 +298,7 @@ static float ep_draw(int k, float x, float y, float cw, float ch) {
     char nm[300]; snprintf(nm, sizeof nm, "%d. %s", e->ep, e->name[0] ? e->name : T("Episode"));
     nl = text_draw_wrapped(nm, tx, ty, (card ? x + cw : SB_W - PAD) - tx - 70, 2, fb, 700, TXT, 0, ALIGN_START, lh);
     if (e->date[0]) text_draw(e->date, tx, ty + 4 + nl * lh, ft, 500, WHITE_A(120), 0, 0, ALIGN_START);
-    if (best_on()) { static double hs[400]; float pr = 0; if (k < 400 && held_long(hx, hy, hw, hh, &hs[k], &pr)) { char nm[300]; snprintf(nm, sizeof nm, "S%d E%d  %s", e->sn, e->ep, e->name); ph_streams_pick(&D.it, e->id, nm); }
+    if (best_on()) { static double hs[400]; float pr = 0; if (k < 400 && held_long(hx, hy, hw, hh, &hs[k], &pr)) { char nm[300]; snprintf(nm, sizeof nm, "S%d E%d  %s", e->sn, e->ep, e->name); ph_streams_pick(&D.it, svid_ep(k), nm); }
       if (pr > 0) gfx_rrect(x, y + th + 2, tw * pr, 4, 2, ACC | 0xff000000u); } /* (held: a line fills under its still) */
     hit_act(hx, hy, hw, hh, ep_act, k, 0);
     { float pr = 0; int st = ph_dl_state(D.it.id, e->id, &pr); float bx = card ? x + cw - 28 : SB_W - PAD - 28, by = card ? ty + 22 : y + 30; /* its download: a button, a ring as it comes, a tick when kept */
@@ -518,7 +525,9 @@ static void phDetail_out(float k) { phone_out(draw, k); }
 Screen phDetail = { enter, leave, key, tick, draw, focused, NULL, NULL, origin, phDetail_out };
 /* what the card menu and the player ask of the title page */
 const char *detail_id(void) { return SCR == SCR_DETAIL ? D.it.id : ""; }
-void detail_open_streams(const char *vid) { for (int k = 0; k < D.ne; k++) if (!strcmp(D.eps[k].id, vid)) { ep_act(k, 0); return; } ph_streams_show(&D.it, vid, NULL); }
+void detail_open_streams(const char *vid) { for (int k = 0; k < D.ne; k++) if (!strcmp(D.eps[k].id, vid)) { ep_act(k, 0); return; } ph_streams_show(&D.it, !strcmp(vid, D.it.id) ? svid_movie() : vid, NULL); }
+/* development (SB_STREAMS_AT): the sources' list as the page's own button opens it: the film, else the episode it would play */
+void detail_dev_sources(void) { if (D.gotMeta) open_streams_for_play(); }
 void detail_refresh_watched(void) { cJSON *lit = lib_get(D.it.id); if ((lit || tw_on()) && D.watched && D.meta) lib_ep_watched_map(lit, js_arr(D.meta, "videos"), D.watched); }
 void detail_paint_lib(void) {}
 

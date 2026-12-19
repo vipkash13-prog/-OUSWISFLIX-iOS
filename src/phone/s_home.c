@@ -61,6 +61,12 @@ static uint32_t disc_page(void) { if (nf_on()) return 0xff000000u; /* (OUSWISFLI
 static char swOld[600]; static double swReadyAt; static int swOn;
 static void feat_switch(void) { if (F.n && keepUrl[0]) { snprintf(swOld, sizeof swOld, "%s", keepUrl); swOn = 1; swReadyAt = 0; } F.n = 0; F.idx = 0; F.s.pos = 0; F.s.vel = 0; F.touchAt = app_now(); }
 static float sw_k(void) { if (!swOn) return 1; if (!swReadyAt) return 0; float k = (float)((app_now() - swReadyAt) / 0.4); if (k >= 1) { swOn = 0; swOld[0] = 0; return 1; } return k * k * (3 - 2 * k); }
+/* OUSWISFLIX: a picture that will not come (an addon's or TMDB's server gone, or none given) gives way to the next one
+   that might: the title's other pictures, then IMDb's from metahub (as Stremio's own apps): never a grey box when
+   any picture of the title is there to be had */
+static const char *ox_pick(const char *const *c, int n, int w, int h, float r, int fit) { for (int i = 0; i < n; i++) { const char *u = c[i]; if (!u || !*u) continue;
+    if (img_failed(u) || (w > 0 && img_shaped_failed(u, w, h, r, fit))) continue; return u; } return NULL; }
+static const char *ox_mh(const Item *it, const char *kind, char *buf, size_t cap) { if (strncmp(it->id, "tt", 2)) return NULL; snprintf(buf, cap, "https://images.metahub.space/%s/medium/%s/img", kind, it->id); return buf; }
 static float feat_draw(float y) {
   float hh = SB_W * 1.02f + INS_T, W = SB_W, gs = ph_tk(); int wide = SB_W > SB_H, tab = ph_tabw(), tup = ph_tablet() && !wide, big = tab || tup; if (wide) hh = SB_H * 0.74f; if (tab) hh = SB_H * 0.62f; /* (a tablet sideways: a big picture at the top; going down it slides away slower and dims, the rows come up over it) */
   if (tup) hh = fmaxf(SB_H * 0.53f, W * 9 / 16 + INS_T); /* (a tablet upright: about half the screen, never the phone's square two thirds; the picture cut at its sides only) */
@@ -82,14 +88,16 @@ static float feat_draw(float y) {
   gfx_clip_push(0, y < 0 ? 0 : y, W, y < 0 ? hh + y : hh); /* (scrolled down: it ends where the spotlight ends, never below it) */
   float swk = 1; if (swOn) { /* the picture before, under the new one until it has come in */
     GLuint ot = swOld[0] ? img_get_shaped(swOld, (int)W, (int)bh, 0, ffit) : 0; if (ot) gfx_image(ot, 0, y - boff, W, bh, 0, WHITE_A(255), 0, 0, 1, 1);
-    if (!swReadyAt) { const Item *hi = &F.it[F.idx]; const cJSON *hm = sb_meta_cached(hi->type, hi->id); Item full; if (hm) sb_fill_item(&full, hm, hi->type); else full = *hi; char nb[600]; const char *bg = sb_bg_mid(&full, nb, sizeof nb);
+    if (!swReadyAt) { const Item *hi = &F.it[F.idx]; const cJSON *hm = sb_meta_cached(hi->type, hi->id); Item full; if (hm) sb_fill_item(&full, hm, hi->type); else full = *hi; char nb[600], mb[300]; const char *bg = sb_bg_mid(&full, nb, sizeof nb);
+      { const char *c[4] = { bg, full.background, full.poster, ox_mh(hi, "background", mb, sizeof mb) }; const char *u = ox_pick(c, 4, (int)W, (int)bh, 0, ffit); if (u) bg = u; }
       if (!bg || !*bg || img_get_shaped(bg, (int)W, (int)bh, 0, ffit) || img_shaped_failed(bg, (int)W, (int)bh, 0, ffit)) swReadyAt = app_now(); }
     swk = sw_k(); }
   gfx_opacity_push(swk);
   { float f = clampf(F.s.pos / W, 0, (float)(F.n - 1)); int i0 = (int)floorf(f); if (i0 > F.n - 1) i0 = F.n - 1; float t = f - i0; t = t * t * (3 - 2 * t); /* the one going under, the next over it fading in: never an edge between them */
     for (int q = 0; q < 2; q++) { int i = i0 + q; if (i >= F.n || (q == 1 && t < 0.003f)) continue; const Item *hi = &F.it[i]; char buf[600];
       const cJSON *hm = sb_meta_cached(hi->type, hi->id); Item full; if (hm) { sb_fill_item(&full, hm, hi->type); if (!full.poster[0]) snprintf(full.poster, sizeof full.poster, "%s", hi->poster); } else full = *hi;
-      const char *bg = sb_bg_mid(&full, buf, sizeof buf); GLuint tx = bg && *bg ? img_get_shaped(bg, (int)W, (int)bh, 0, ffit) : 0; if (i == F.idx && bg) { snprintf(keepUrl, sizeof keepUrl, "%s", bg); keepW = (int)W; keepH = (int)bh; keepFit = ffit; } float k = q ? 1.05f - 0.05f * t : 1 + 0.03f * t; /* the old one drifts a little closer, the new settles in */
+      const char *bg = sb_bg_mid(&full, buf, sizeof buf); { char mb[300]; static char pk[600]; const char *c[4] = { bg, full.background, full.poster, ox_mh(hi, "background", mb, sizeof mb) }; const char *u = ox_pick(c, 4, (int)W, (int)bh, 0, ffit); if (u && u != bg) { snprintf(pk, sizeof pk, "%s", u); bg = pk; } }
+      GLuint tx = bg && *bg ? img_get_shaped(bg, (int)W, (int)bh, 0, ffit) : 0; if (i == F.idx && bg) { snprintf(keepUrl, sizeof keepUrl, "%s", bg); keepW = (int)W; keepH = (int)bh; keepFit = ffit; } float k = q ? 1.05f - 0.05f * t : 1 + 0.03f * t; /* the old one drifts a little closer, the new settles in */
       gfx_opacity_push(q ? t : 1); gfx_scale_push(k, k, W / 2, y + hh / 2); if (!tx || !ph_picture(tx, 0, py - boff, W, bh, 0, WHITE_A((int)(255 * (1 - 0.7f * gone))))) ph_box(0, y, W, hh, 0); gfx_scale_pop(); gfx_opacity_pop(); } }
   { int nx = (F.idx + 1) % F.n; if (nx != F.idx) { const Item *ni = &F.it[nx]; const cJSON *nm = sb_meta_cached(ni->type, ni->id); Item nf; if (nm) sb_fill_item(&nf, nm, ni->type); else nf = *ni; char nb[600]; const char *nbg = sb_bg_mid(&nf, nb, sizeof nb); if (nbg && *nbg) img_get_shaped(nbg, (int)W, (int)bh, 0, ffit); } } /* the next title's picture asked ahead: on a big screen it takes a moment, and it is there when its turn comes */
   gfx_opacity_pop();
@@ -105,7 +113,7 @@ static float feat_draw(float y) {
     gfx_opacity_push(al * swk); gfx_offset_push(px * 0.4f, 0);
     float lw = wide ? W * 0.34f : W * 0.64f, lh = wide ? 170 : 130, ly = wide ? y + hh - 96 - (lh + 60 + 3 * 32) : y + hh - 390, tw0 = wide ? W * 0.42f : W - 2 * PAD, cx = wide ? PAD + 20 : W / 2;
     if (tab) { lw = W * 0.30f; lh = 190; tw0 = fmaxf(W * 0.40f, 720); /* (a smaller window, Stage Manager's: its story kept whole in three lines, it was cut mid-sentence) */ cx = PAD + 36; ly = y + hh - 70 - (lh + 14 + 34 + 12 + 3 * 34); } /* a tablet sideways: a column of its own on the left, its words larger */
-    if (tup) { lw = fminf(W * 0.42f, 560 * gs); lh = 190 * gs; tw0 = fminf(W * 0.6f, 820 * gs); cx = PAD + 36; ly = y + hh - 70 * gs - (lh + (14 + 34 + 12 + 3 * 34) * gs); } /* (upright: the same, at the foot of its picture) */ int al0 = wide || tup ? ALIGN_START : ALIGN_CENTER; /* sideways: bottom left over the picture, as on the TV; upright: centred */ if (nf_on()) ly = y + hh - 500; /* (OUSWISFLIX: room under the story for Play) */ char lb[600]; const TmdbLoc *L = tmdb_loc(hi->type, hi->id, 1); /* OUSWISFLIX: the title in the app's language (its logo, story, genres) */ const char *logo = L && L->logo && *L->logo ? L->logo : sb_logo_of(&full, lb, sizeof lb); float asp = 0;
+    if (tup) { lw = fminf(W * 0.42f, 560 * gs); lh = 190 * gs; tw0 = fminf(W * 0.6f, 820 * gs); cx = PAD + 36; ly = y + hh - 70 * gs - (lh + (14 + 34 + 12 + 3 * 34) * gs); } /* (upright: the same, at the foot of its picture) */ int al0 = wide || tup ? ALIGN_START : ALIGN_CENTER; /* sideways: bottom left over the picture, as on the TV; upright: centred */ if (nf_on()) ly = y + hh - 500; /* (OUSWISFLIX: room under the story for Play) */ char lb[600]; const TmdbLoc *L = tmdb_loc(hi->type, hi->id, 1); /* OUSWISFLIX: the title in the app's language (its logo, story, genres) */ const char *logo = L && L->logo && *L->logo ? L->logo : sb_logo_of(&full, lb, sizeof lb); { char l2[600], mb[300]; static char lk[600]; const char *c[3] = { logo, sb_logo_of(&full, l2, sizeof l2), ox_mh(hi, "logo", mb, sizeof mb) }; const char *u = ox_pick(c, 3, 0, 0, 0, 0); if (u && u != logo) { snprintf(lk, sizeof lk, "%s", u); logo = lk; } } float asp = 0;
     GLuint lt = logo && *logo ? img_get(logo, (int)lw, (int)lh, &asp) : 0;
     if (lt && asp > 0) { float w = lw, h = w / asp; if (h > lh) { h = lh; w = h * asp; } gfx_image(lt, wide || tup ? cx : W / 2 - w / 2, ly + lh - h, w, h, 0, WHITE_A(255), 0, 0, 1, 1); }
     else if (!(logo && *logo) || img_failed(logo)) text_draw_wrapped(hi->name, cx, ly + lh - 108 * gs, wide || tup ? tw0 : W - 2 * PAD, 2, (int)(F_H1 * gs), 800, TXT, -0.6f, al0, 54 * gs); /* (the name only when there is no logo) */
@@ -240,15 +248,15 @@ static float nf_banner(float y) {
   gfx_shadow(cx, y + 14, cw, ch, r, 44, BLACK_A(150));
   /* its picture: the title's poster; one that does not come (none, or it fails), its other poster, then its backdrop cut to the card */
   const TmdbLoc *L = tmdb_loc(hi->type, hi->id, 1); /* OUSWISFLIX: the title in the app's language when TMDB has it: its poster, logo and name */
-  char bb[600]; const char *cand[4] = { L && L->poster && *L->poster ? L->poster : "", full.poster, hi->poster, sb_bg_mid(&full, bb, sizeof bb) }; GLuint tx = 0;
-  for (int q = 0; q < 4 && !tx; q++) { const char *pic = cand[q]; if (!pic || !*pic || (q == 2 && !strcmp(pic, full.poster))) continue;
+  char bb[600], mh[300]; const char *cand[5] = { L && L->poster && *L->poster ? L->poster : "", full.poster, hi->poster, ox_mh(hi, "poster", mh, sizeof mh), sb_bg_mid(&full, bb, sizeof bb) }; GLuint tx = 0; /* (OUSWISFLIX: IMDb's poster from metahub too) */
+  for (int q = 0; q < 5 && !tx; q++) { const char *pic = cand[q]; if (!pic || !*pic || (q == 2 && !strcmp(pic, full.poster))) continue;
     tx = img_get_shaped(pic, (int)cw, (int)ch, r, 1); if (!tx && !img_shaped_failed(pic, (int)cw, (int)ch, r, 1)) break; } /* (still coming: wait for it, the placeholder meanwhile) */
   if (!tx || !ph_picture(tx, cx, y, cw, ch, r, WHITE_A(255))) ph_box(cx, y, cw, ch, r);
   /* its foot darkened for its words, in steps (no edge where a straight fade ends) */
   gfx_rrect_v(cx, y, cw, ch, r, BLACK_A(0), BLACK_A(120)); gfx_rrect_v(cx, y + ch * 0.45f, cw, ch * 0.55f, r, BLACK_A(0), BLACK_A(170)); /* (whole shapes, each its own rounding: no steps, no seams) */
   gfx_ring(cx, y, cw, ch, r, 1.5f, WHITE_A(34));
   float by = y + ch - 32 - 76, gy = by - 26 - 32, lh = 150, lw = cw * 0.72f, ly = gy - 16 - lh;
-  char lb[600]; const char *logo = L && L->logo && *L->logo ? L->logo : sb_logo_of(&full, lb, sizeof lb); float asp = 0; GLuint lt = logo && *logo ? img_get(logo, (int)lw, (int)lh, &asp) : 0;
+  char lb[600]; const char *logo = L && L->logo && *L->logo ? L->logo : sb_logo_of(&full, lb, sizeof lb); { char l2[600], mb[300]; static char lk[600]; const char *c[3] = { logo, sb_logo_of(&full, l2, sizeof l2), ox_mh(hi, "logo", mb, sizeof mb) }; const char *u = ox_pick(c, 3, 0, 0, 0, 0); if (u && u != logo) { snprintf(lk, sizeof lk, "%s", u); logo = lk; } } float asp = 0; GLuint lt = logo && *logo ? img_get(logo, (int)lw, (int)lh, &asp) : 0;
   const char *hname = L && L->name && *L->name ? L->name : hi->name;
   if (lt && asp > 0) { float w = lw, h = w / asp; if (h > lh) { h = lh; w = h * asp; } gfx_image(lt, SB_W / 2 - w / 2, ly + lh - h, w, h, 0, WHITE_A(255), 0, 0, 1, 1); }
   else if (!(logo && *logo) || img_failed(logo)) { int fp = (int)ph_fit_px(hname, F_H1 + 4, 800, -0.6f, cw - 60); text_draw(hname, SB_W / 2, ly + lh - text_line_height(fp), fp, 800, WHITE_A(250), -0.6f, cw - 60, ALIGN_CENTER); } /* (one line, made smaller to fit) */
@@ -283,15 +291,18 @@ static void nf_header(Board *b) {
 static void nf_genre_of(const Item *it, char *out, size_t cap) { out[0] = 0; const TmdbLoc *L = tmdb_loc(it->type, it->id, 1);
   if (L && L->ngenres) { snprintf(out, cap, "%s", L->genres[0]); return; }
   const cJSON *hm = sb_meta_cached(it->type, it->id); const cJSON *g = cJSON_GetArrayItem(js_arr(hm, "genres"), 0); if (cJSON_IsString(g)) snprintf(out, cap, "%s", T(g->valuestring)); }
-static const char *nf_logo(const Item *it, char *buf, size_t cap) { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); if (L && L->logo && *L->logo) return L->logo; const cJSON *hm = sb_meta_cached(it->type, it->id); Item full; if (hm) { sb_fill_item(&full, hm, it->type); return sb_logo_of(&full, buf, cap); } return sb_logo_of(it, buf, cap); }
+static const char *nf_logo(const Item *it, char *buf, size_t cap) { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); const cJSON *hm = sb_meta_cached(it->type, it->id); Item full; if (hm) sb_fill_item(&full, hm, it->type); else full = *it;
+  char b2[600], mb[300]; const char *c[3] = { L && L->logo ? L->logo : NULL, sb_logo_of(&full, b2, sizeof b2), ox_mh(it, "logo", mb, sizeof mb) }; const char *u = ox_pick(c, 3, 0, 0, 0, 0);
+  if (!u) { for (int i = 0; i < 3; i++) if (c[i] && *c[i]) { u = c[i]; break; } } if (!u) return NULL; snprintf(buf, cap, "%s", u); return buf; } /* (OUSWISFLIX: the next logo when one will not come) */
 static const char *nf_name(const Item *it) { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); return L && L->name && *L->name ? L->name : it->name; }
 /* the logo (else the name) in a box, its middle at cx */
 static void nf_logo_in(const Item *it, float cx, float y, float w, float h, float a) { char lb[600]; const char *lg = nf_logo(it, lb, sizeof lb); float asp = 0; GLuint t = lg && *lg ? img_get(lg, (int)w, (int)h, &asp) : 0;
   if (t && asp > 0) { float lw = w, lh = lw / asp; if (lh > h) { lh = h; lw = lh * asp; } gfx_image(t, cx - lw / 2, y + h - lh, lw, lh, 0, WHITE_A((int)(255 * a)), 0, 0, 1, 1); }
   else if (!(lg && *lg) || img_failed(lg)) text_draw_wrapped(nf_name(it), cx, y + h - 2 * 34, w, 2, F_BODY + 2, 800, WHITE_A((int)(250 * a)), -0.3f, ALIGN_CENTER, 34); }
 static GLuint nf_pic(const Item *it, int wide, int w, int h, int r) { char bb[600]; const char *pic = NULL; const TmdbLoc *L = tmdb_loc(it->type, it->id, 1);
-  if (wide) { const cJSON *hm = sb_meta_cached(it->type, it->id); Item full; if (hm) sb_fill_item(&full, hm, it->type); else full = *it; pic = sb_bg_mid(&full, bb, sizeof bb); if (!pic || !*pic) pic = it->background[0] ? it->background : it->poster; }
-  else pic = L && L->poster && *L->poster ? L->poster : it->poster;
+  const cJSON *hm = sb_meta_cached(it->type, it->id); Item full; if (hm) { sb_fill_item(&full, hm, it->type); if (!full.poster[0]) snprintf(full.poster, sizeof full.poster, "%s", it->poster); } else full = *it; char mb[300], mb2[300];
+  if (wide) { pic = sb_bg_mid(&full, bb, sizeof bb); const char *c[6] = { pic, it->background, full.background, it->poster, ox_mh(it, "background", mb, sizeof mb), ox_mh(it, "poster", mb2, sizeof mb2) }; pic = ox_pick(c, 6, w, h, r, 1); }
+  else { const char *c[5] = { L && L->poster ? L->poster : NULL, it->poster, full.poster, ox_mh(it, "poster", mb, sizeof mb), it->background }; pic = ox_pick(c, 5, w, h, r, 1); } /* (OUSWISFLIX: the next picture when one will not come: never a grey box) */
   return pic && *pic ? img_get_shaped(pic, w, h, r, 1) : 0; }
 /* a row's name with its small arrow; a tap on them: the whole row (def given) */
 static CatalogDef nfDefs[8]; static char nfTitles[8][160]; static int nfNDefs;

@@ -1225,7 +1225,7 @@ static void on_streams(int st, const unsigned char *b, size_t n, void *ud) {
     int ok2 = st >= 200 && st < 300;
     if (!ok2 || !j) { if (st > 0 && !ok2) fprintf(stderr, "[addon] streams from %s: HTTP error %d (%u ms)\n", p->name, st, ms); else fprintf(stderr, "[addon] streams from %s: %s (%u ms)\n", p->name, ok2 ? "not JSON" : "no answer", ms); }
     else { const cJSON *a = js_arr(j, "streams"); fprintf(stderr, "[addon] streams from %s: %d (%u ms)\n", p->name, a ? cJSON_GetArraySize(a) : 0, ms); if (r->keep && a) kept_put(r->vid, p->idx, a); } /* (every answer, an empty one too: which addon gave what, how fast) */ /* (the code says why: refused, not found, the server's own failure) */
-    { const cJSON *a = j ? js_arr(j, "streams") : NULL; st_last_put(p->name, r->vid, ok2 && !j ? -2 : st, a ? cJSON_GetArraySize(a) : 0, ms); }
+    { const cJSON *a = j ? js_arr(j, "streams") : NULL; st_last_put(p->name, r->vid, ok2 && !j ? -2 : st, a ? cJSON_GetArraySize(a) : 0, ms); } fprintf(stderr, "[addon] %s answered %d for %s: %d links in %u ms\n", p->name, st, r->vid, j && js_arr(j, "streams") ? cJSON_GetArraySize(js_arr(j, "streams")) : 0, ms);
     if (j) sc_put(p->url, js_arr(j, "streams")); streams_answer(p, js_arr(j, "streams")); net_json_free(j); }
   stream_part_done(p);
 }
@@ -1265,7 +1265,7 @@ static unsigned streams_req(const char *type, const char *vid, int only, StreamP
     r->pending++; if (!r->keep && kept_get(vid, p->idx)) { net_file("", on_kept_streams, p); continue; } /* (just asked by the check: its answer, on the next frame) */
     copy_str(p->url, sizeof p->url, url); const cJSON *hit = r->keep ? NULL : sc_get(url);
     if (hit) { p->cached = cJSON_Duplicate(hit, 1); net_file("", on_cached_streams, p); } /* (answered on the next frame) */
-    else { fprintf(stderr, "[addon] streams asked of %s for %s %s\n", p->name, type, vid); net_get_timeout(url, 60000, on_streams, p); } } /* slow debrid addons and on-demand scrapers can take 20-50 s: the official apps wait as long */
+    else { fprintf(stderr, "[addon] streams asked of %s for %s %s\n", p->name, type, vid); net_get_stream(url, 60000, on_streams, p); } } /* slow debrid addons and on-demand scrapers can take 20-50 s: the official apps wait as long */
   r->count = r->pending; if (!r->pending) { done(0, ud); free(r); return 0; }
   if (ans) ans(r->pending, r->count, ud); /* (how many were asked, at once: a wait can say how many are left from its start) */
   return r->tok;

@@ -527,10 +527,12 @@ void ios_cover_show(void) {
   cover.backgroundColor = UIColor.blackColor; cover.userInteractionEnabled = NO; /* OUSWISFLIX: black, as the system's launch screen: the start picture fades in from it */
   UIImage *mark = [UIImage imageWithContentsOfFile:[NSBundle.mainBundle pathForResource:@"splash_mark" ofType:@"png"]];
   mark = nil; /* (OUSWISFLIX: no mark here) */
+  { UIImage *sp = [UIImage imageWithContentsOfFile:[NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"assets/ox_splash.jpg"]]; /* OUSWISFLIX: the start picture from the first moment, until the app draws the same */
+    if (sp) { UIImageView *iv = [[UIImageView alloc] initWithImage:sp]; iv.frame = cover.bounds; iv.contentMode = UIViewContentModeScaleAspectFill; iv.clipsToBounds = YES; iv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; [cover addSubview:iv]; } }
   if (mark) { UIImageView *iv = [[UIImageView alloc] initWithImage:mark]; iv.frame = CGRectMake(0, 0, 287, 287); iv.center = CGPointMake(CGRectGetMidX(cover.bounds), CGRectGetMidY(cover.bounds)); /* (the drawn circle: 236 layout units wide, 1.75 of them a point; the picture's disc is 47 % of it) */
     iv.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin; [cover addSubview:iv]; }
   [gWin addSubview:cover];
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ pplat_first_frame(); });
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ pplat_first_frame(); });
 }
 void pplat_first_frame(void) { { static int aw; if (!aw) { aw = 1; extern void ios_audio_watch(void); ios_audio_watch(); } } if (!cover) return; UIView *c = cover; cover = nil; [c removeFromSuperview]; }
 

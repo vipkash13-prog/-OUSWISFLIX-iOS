@@ -517,6 +517,10 @@ int main(int argc, char **argv) {
       static char ty[16], vd[96], md[8]; sscanf(getenv("SB_BESTFOR"), "%15s %95s %7s", ty, vd, md);
       if (!strcmp(md, "dl")) { extern void ph_dl_prefs(double *mbps, int *res, int *hdr); double mb; int res, hdr; ph_dl_prefs(&mb, &res, &hdr); best_cap_next(mb); best_limits_next(res, hdr); best_for_download_next(); }
       best_choose(ty, vd, strcmp(ty, "series") ? 100 : 45, bf_status, bf_done, NULL); }
+#ifdef SB_PHONE
+    if (frame == 4 && getenv("SB_ADDONS")) { char ab[2048]; snprintf(ab, sizeof ab, "%s", getenv("SB_ADDONS")); for (char *sv = NULL, *t = strtok_r(ab, " ", &sv); t; t = strtok_r(NULL, " ", &sv)) sb_addon_install(t, NULL, NULL); } /* OUSWISFLIX, development: these addons installed (the preview without an account) */
+    if (getenv("SB_STREAMS_AT") && frame == atoi(getenv("SB_STREAMS_AT"))) { extern void detail_dev_sources(void); detail_dev_sources(); } /* OUSWISFLIX, development: the title page's sources' list */
+#endif
     if (frame == 90 && getenv("SB_OPEN_LIVE")) app_go(SCR_LIVE, NULL, 0); /* development: straight to the channels page */
     if (frame == (getenv("SB_OPEN_AT") ? atoi(getenv("SB_OPEN_AT")) : 120) && getenv("SB_OPEN")) { /* development: SB_OPEN="detail:movie:tt0241527" | "lib" | "coll:t1241" opens that screen */
       const char *o = getenv("SB_OPEN"); DetailParams dp; memset(&dp, 0, sizeof dp);
