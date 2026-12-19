@@ -530,7 +530,7 @@ static void panel_draw_in(void) {
       else if (k == 0 && (srcF >= 0 || !shown)) { text_draw_wrapped(nm, x + 10, y + 10, w - 20, 3, 24, 500, WHITE_A(150), 0, ALIGN_START, 30); y += 80; } } }
   else if (tk) { int nc = player_tray_ncols();
     int lookTab = tk == 4 && !subStyle && (ntabs <= 1 || player_tray_tab() < ntabs - 1) && !ph_tablet(); /* OUSWISFLIX: the lists one under another, then the looks, the sound, the speed */
-    if (lookTab) { for (int c = 0; c < nc; c++) y = col_draw(c, x, y, w, lt); y = look_extras(x, y, w); }
+    if (lookTab) { y = col_draw(0, x, y, w, lt); y = look_extras(x, y, w); for (int c = 1; c < nc; c++) y = col_draw(c, x, y, w, lt); } /* (the long lists of the addons' languages after: the looks never a long way down) */
     else if (tk == 4 && nc >= 2) { float cw = (w - 16) / 2; int l = -1, r = -1;
       if (nc == 2) { l = 0; r = 1; } /* each tab's two columns side by side: the lists, or the style and the delay */
       else if (subStyle) { l = nc - 2; r = nc - 1; } /* (a trailer) style and delay side by side */

@@ -34,5 +34,5 @@ shootp() { local name="$1" secs="$2" script="$3" shots="$4"
   echo "== $name: $(ls "$OUT" | grep -c png) pictures so far"; }
 # (the controls go after 3 s: about 9 frames here; the layout sideways is 900 high. A keyboard's I opens Info, S the subtitles' menu)
 shootp player 120 "140:mmove 975 300,175:key i" "147:$OUT/11-player.png,182:$OUT/12-player-info.png"
-shootp playermenu 120 "140:key s,160:mdrag 420 680 420 120,170:mdrag 420 680 420 120" "150:$OUT/13-player-menu.png,190:$OUT/14-player-menu-down.png"
+shootp playermenu 120 "140:key s,160:mdrag 420 680 420 260" "150:$OUT/13-player-menu.png,190:$OUT/14-player-menu-down.png"
 ls -l "$OUT"
