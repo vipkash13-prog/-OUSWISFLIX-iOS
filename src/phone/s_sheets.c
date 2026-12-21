@@ -61,7 +61,7 @@ static Item ep_item_of(void) { Item it; memset(&it, 0, sizeof it); snprintf(it.i
 static void ep_seen_act(int a, int b) { (void)a; (void)b; Item it = ep_item_of(); lib_toggle_watched(&it, js_arr(sb_meta_cached(S.it.type, S.it.id), "videos")); }
 /* a stream's lines made plain: its name (without the addon's own name), its words, and what the emoji said
    (Torrentio's 👤 seeds, 💾 size, ⚙️ source, flags) as one line of words; emoji the font has not are left out */
-typedef struct { char name[160], title[600], stats[200]; } StInfo;
+typedef struct { char name[160], title[600], stats[200], seeds[24], size[32], from[48], flags[48]; } StInfo;
 static int u8len(unsigned char c) { return c < 0x80 ? 1 : c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4; }
 static void st_info(const Stream *st, StInfo *o) { memset(o, 0, sizeof *o);
   { const char *t = st->name; char ln[160]; int k = 0; for (;; t++) { if (*t == '\n' || !*t) { ln[k] = 0; while (k && ln[k - 1] == ' ') ln[--k] = 0; if (k && strcmp(ln, st->addon)) { size_t L = strlen(o->name); snprintf(o->name + L, sizeof o->name - L, "%s%s", L ? " " : "", ln); } k = 0; if (!*t) break; } else if (k < 158) ln[k++] = *t; }
@@ -77,6 +77,7 @@ static void st_info(const Stream *st, StInfo *o) { memset(o, 0, sizeof *o);
     if (cur) { if (cl + n < cap - 1 && !(cl == 0 && *p == ' ')) { memcpy(cur + cl, p, n); cl += n; cur[cl] = 0; } p += n; continue; }
     if (tl + n < sizeof o->title - 1) { memcpy(o->title + tl, p, n); tl += n; o->title[tl] = 0; } p += n; }
   for (char *f[3] = { seeds, size, from }, **q = f; q < f + 3; q++) { size_t L = strlen(*q); while (L && (*q)[L - 1] == ' ') (*q)[--L] = 0; }
+  snprintf(o->seeds, sizeof o->seeds, "%s", seeds); snprintf(o->size, sizeof o->size, "%s", size); snprintf(o->from, sizeof o->from, "%s", from); snprintf(o->flags, sizeof o->flags, "%s", flags); /* (OUSWISFLIX: each apart, for the card's chips) */
   while (tl && o->title[tl - 1] == ' ') o->title[--tl] = 0;
   size_t L = 0; if (seeds[0]) L += snprintf(o->stats + L, sizeof o->stats - L, "%s", T1("{n} seeds", "n", seeds));
   if (size[0]) L += snprintf(o->stats + L, sizeof o->stats - L, "%s%s", L ? "  \xc2\xb7  " : "", size);
@@ -121,6 +122,97 @@ static const FxAr *fx_ar(const char *name, const char *year) {
   if (fxarN >= (int)(sizeof fxar / sizeof fxar[0])) return NULL; FxAr *a = &fxar[fxarN]; memset(a, 0, sizeof *a); snprintf(a->key, sizeof a->key, "%s", key); snprintf(a->year, sizeof a->year, "%s", year); a->st = 1;
   char q[400], p[520]; size_t L = 0; for (const unsigned char *c = (const unsigned char *)name; *c && L + 4 < sizeof q; c++) { if (isalnum(*c) || *c == '-' || *c == '.' || *c == '_') q[L++] = (char)*c; else L += snprintf(q + L, sizeof q - L, "%%%02X", *c); } q[L] = 0;
   snprintf(p, sizeof p, "/search/multi?language=ar&include_adult=false&query=%s", q); if (!tmdb_request(p, on_fxar, (void *)(intptr_t)fxarN)) a->st = 3; fxarN++; return NULL; }
+/* OUSWISFLIX: any stream's words read into what they say (its picture, its kind of copy, its codec, its sound, its
+   size and speed, the service holding it, whether it plays at once, its languages) and shown as chips in the app's
+   language; whatever is not understood (the sources' and groups' names, an addon's own marks) stays, in a small line
+   under them. Display only: the stream, its addon and what is asked of it stay the same. */
+enum { CH_HEAD, CH_PLAIN, CH_GOOD, CH_LANG, CH_WARN };
+typedef struct { char t[64]; int k; } SChip;
+typedef struct { SChip head[5], chip[14]; int nh, nc; char rest[700]; } SCard;
+static void sc_add(SChip *a, int *n, int cap, const char *t, int k) { if (!t || !*t || *n >= cap) return; for (int i = 0; i < *n; i++) if (!strcmp(a[i].t, t)) return; snprintf(a[*n].t, sizeof a[*n].t, "%s", t); a[*n].k = k; (*n)++; }
+static int sc_is(const char *w, const char *const *list) { for (; *list; list++) if (!strcasecmp(w, *list)) return 1; return 0; }
+static int sc_num(const char *w) { int d = 0, dot = 0; for (; *w; w++) { if (isdigit((unsigned char)*w)) d++; else if (*w == '.' && !dot) dot = 1; else return 0; } return d > 0; }
+static int st_card(const StInfo *si, const char *rawName, SCard *c) {
+  memset(c, 0, sizeof *c); char res[16] = "", hdr[24] = "", src[48] = "", codec[16] = "", aud[64] = "", chn[8] = "", size[32] = "", rate[32] = "", svc[16] = ""; int instant = strstr(rawName, "\xe2\x9a\xa1") || strstr(si->title, "\xe2\x9a\xa1"), arabic = 0, multi = 0, tenbit = 0, warn = 0, dv = 0;
+  char buf[1000]; snprintf(buf, sizeof buf, "%s \x1f %s", si->name, si->title); /* (the name's words, then a mark, then the title's) */
+  size_t rl = 0; char prev[48] = ""; int inName = 1, sepNext = 0;
+  static const char *rem[] = { "remux", "bdremux", 0 }, *blu[] = { "bluray", "blu-ray", "bdrip", "brrip", "bd", 0 }, *web[] = { "web-dl", "webdl", "web", "webrip", "web-rip", "amzn", "nf", "dsnp", "hmax", "atvp", 0 }, *tv[] = { "hdtv", "pdtv", 0 }, *cam[] = { "cam", "hdcam", "ts", "telesync", "hdts", "tc", 0 };
+  static const char *h264[] = { "avc", "x264", "h264", "h.264", 0 }, *h265[] = { "hevc", "x265", "h265", "h.265", 0 }, *sdr[] = { "sdr", 0 };
+  static const char *svcs[] = { "rd", "tb", "ad", "pm", "dl", "ed", "oc", "pkp", "en", "ts", "p2p", 0 };
+  for (char *sv, *w = strtok_r(buf, " \t/", &sv); w; w = strtok_r(NULL, " \t/", &sv)) {
+    if (!strcmp(w, "\x1f")) { inName = 0; sepNext = 1; continue; }
+    char raw[160]; snprintf(raw, sizeof raw, "%s", w); int bracket = raw[0] == '[' || raw[0] == '(';
+    /* the word without its marks around it (keeps + . - inside) */
+    char n[160]; int k = 0; for (const unsigned char *q = (const unsigned char *)w; *q && k < 150; q++) if (*q < 0x80 && (isalnum(*q) || *q == '+' || *q == '.' || *q == '-' || *q == '%')) n[k++] = (char)*q; n[k] = 0; while (k && (n[k - 1] == '.' || n[k - 1] == '-')) n[--k] = 0;
+    int known = 1; char lo[160]; for (int i = 0; ; i++) { lo[i] = (char)tolower((unsigned char)n[i]); if (!n[i]) break; }
+    { int al = 0; for (const unsigned char *q = (const unsigned char *)n; *q; q++) if (isalnum(*q)) al = 1; if (!al) n[0] = 0; }
+    if (!n[0]) { int hasAr = 0; for (const unsigned char *q = (const unsigned char *)w; *q; q++) if (*q >= 0xd8 && *q <= 0xdb) hasAr = 1; if (!hasAr) { sepNext = 1; continue; } known = 0; } /* (marks alone: a separator at most; Arabic words stay) */
+    else if (!strcmp(lo, "4320p") || !strcmp(lo, "8k")) snprintf(res, sizeof res, "8K");
+    else if (!strcmp(lo, "2160p") || !strcmp(lo, "4k") || !strcmp(lo, "uhd")) snprintf(res, sizeof res, "4K");
+    else if (!strcmp(lo, "1440p")) { if (!res[0]) snprintf(res, sizeof res, "1440p"); }
+    else if (!strcmp(lo, "1080p") || !strcmp(lo, "1080i") || !strcmp(lo, "fhd")) { if (!res[0]) snprintf(res, sizeof res, "1080p"); }
+    else if (!strcmp(lo, "720p")) { if (!res[0]) snprintf(res, sizeof res, "720p"); }
+    else if (!strcmp(lo, "480p") || !strcmp(lo, "576p") || !strcmp(lo, "360p")) { if (!res[0]) snprintf(res, sizeof res, "SD"); }
+    else if (!strcmp(lo, "hdr10+") || !strcmp(lo, "hdr10plus")) snprintf(hdr, sizeof hdr, "HDR10+");
+    else if (!strcmp(lo, "hdr") || !strcmp(lo, "hdr10")) { if (!hdr[0]) snprintf(hdr, sizeof hdr, "HDR"); }
+    else if (!strcmp(lo, "dv") || !strcmp(lo, "dovi") || (!strcmp(lo, "vision") && !strcasecmp(prev, "dolby"))) dv = 1;
+    else if (!strcmp(lo, "dolby") && sv && !strncasecmp(sv, "vision", 6)) { snprintf(prev, sizeof prev, "%s", lo); continue; }
+    else if (sc_is(lo, sdr)) ;
+    else if (sc_is(lo, rem)) snprintf(src, sizeof src, "%s", T("Remux"));
+    else if (sc_is(lo, blu) && strcmp(lo, "bd")) { if (!src[0]) snprintf(src, sizeof src, "%s", T("Blu-ray")); }
+    else if (sc_is(lo, web) && (strcmp(lo, "nf") && strcmp(lo, "amzn") && strcmp(lo, "dsnp") && strcmp(lo, "hmax") && strcmp(lo, "atvp"))) { if (!src[0]) snprintf(src, sizeof src, "%s", T("Web")); }
+    else if (sc_is(lo, tv)) { if (!src[0]) snprintf(src, sizeof src, "%s", T("From TV")); }
+    else if (sc_is(lo, cam) && strcmp(raw, "ts") && (strcmp(lo, "ts") || !strcmp(raw, "TS")) && (strcmp(lo, "tc") || !strcmp(raw, "TC"))) { snprintf(src, sizeof src, "%s", T("Cinema copy")); warn = 1; }
+    else if (sc_is(lo, h264)) snprintf(codec, sizeof codec, "H.264");
+    else if (sc_is(lo, h265)) snprintf(codec, sizeof codec, "H.265");
+    else if (!strcmp(lo, "av1")) snprintf(codec, sizeof codec, "AV1");
+    else if (!strcmp(lo, "10bit") || !strcmp(lo, "10-bit") || !strcmp(lo, "hi10p")) tenbit = 1;
+    else if (!strcmp(lo, "atmos") || !strcmp(lo, "truehd") || !strncmp(lo, "dts", 3) || !strcmp(lo, "dd+") || !strncmp(lo, "ddp", 3) || !strcmp(lo, "eac3") || !strcmp(lo, "e-ac3") || !strcmp(lo, "dd") || !strncmp(lo, "dd5", 3) || !strcmp(lo, "ac3") || !strncmp(lo, "aac", 3) || !strcmp(lo, "flac") || !strcmp(lo, "opus") || !strcmp(lo, "mp3") || !strcmp(lo, "lpcm") || !strcmp(lo, "pcm")) {
+      const char *a = !strcmp(lo, "atmos") ? "Atmos" : !strcmp(lo, "truehd") ? "TrueHD" : !strncmp(lo, "dts", 3) ? (strstr(lo, "hd") || strstr(lo, "x") ? "DTS-HD" : "DTS") : (!strcmp(lo, "dd+") || !strncmp(lo, "ddp", 3) || strstr(lo, "eac3")) ? "DD+" : (!strcmp(lo, "dd") || !strncmp(lo, "dd5", 3) || !strcmp(lo, "ac3")) ? "DD" : !strncmp(lo, "aac", 3) ? "AAC" : !strcmp(lo, "flac") ? "FLAC" : !strcmp(lo, "opus") ? "Opus" : !strcmp(lo, "mp3") ? "MP3" : "PCM";
+      if (!strstr(aud, a) || (!strcmp(a, "DD") && !strstr(aud, "DD "))) { size_t L = strlen(aud); if (!(L && !strcmp(a, "DD") && strstr(aud, "DD+") && !strstr(aud, "DD ·"))) snprintf(aud + L, sizeof aud - L, "%s%s", L ? " \xc2\xb7 " : "", a); }
+      const char *ch = strpbrk(lo, "0123456789"); if (ch && sc_num(ch) && strchr(ch, '.')) snprintf(chn, sizeof chn, "%s", ch); }
+    else if (!strcmp(lo, "ma") && strstr(aud, "DTS")) ;
+    else if (sc_num(lo) && strchr(lo, '.') && strlen(lo) == 3 && (lo[0] == '1' || lo[0] == '2' || lo[0] == '5' || lo[0] == '6' || lo[0] == '7') && lo[2] >= '0' && lo[2] <= '2' && (!strcmp(lo, "2.0") || !strcmp(lo, "5.1") || !strcmp(lo, "7.1") || !strcmp(lo, "1.0") || !strcmp(lo, "6.1") || !strcmp(lo, "2.1"))) { if (!chn[0]) snprintf(chn, sizeof chn, "%s", lo); }
+    else if ((!strcmp(lo, "gb") || !strcmp(lo, "mb") || !strcmp(lo, "tb") || !strcmp(lo, "gib") || !strcmp(lo, "mib")) && sc_num(prev)) { if (!size[0]) snprintf(size, sizeof size, "%s", T1(lo[0] == 'm' ? "{n} MB" : "{n} GB", "n", lo[0] == 't' ? prev : prev)); if (lo[0] == 't' && !strchr(size, 'T')) { char tb[32]; snprintf(tb, sizeof tb, "%s TB", prev); snprintf(size, sizeof size, "%s", tb); } }
+    else if ((!strcmp(lo, "mbps") || !strcmp(lo, "kbps") || !strcmp(lo, "mb/s")) && sc_num(prev)) { if (!rate[0]) snprintf(rate, sizeof rate, "%s", T1(lo[0] == 'k' ? "{n} Kbps" : "{n} Mbps", "n", prev)); }
+    else if (sc_num(lo) && sv && (!strncasecmp(sv, "gb", 2) || !strncasecmp(sv, "mb", 2) || !strncasecmp(sv, "tb", 2) || !strncasecmp(sv, "gib", 3) || !strncasecmp(sv, "kbps", 4))) { snprintf(prev, sizeof prev, "%s", lo); continue; } /* (a number before its unit: kept for the unit) */
+    else if ((k > 2 && sc_num(n) == 0 && (lo[k - 2] == 'g' || lo[k - 2] == 'm') && lo[k - 1] == 'b' && sc_num((n[k - 2] = 0, n)))) { if (!size[0]) snprintf(size, sizeof size, "%s", T1(lo[k - 2] == 'm' ? "{n} MB" : "{n} GB", "n", n)); }
+    else if (bracket && sc_is(lo, svcs) && strlen(lo) <= 3 && strcmp(lo, "p2p")) { for (int i = 0; lo[i]; i++) svc[i] = (char)toupper((unsigned char)lo[i]); svc[strlen(lo)] = 0; }
+    else if (!strcmp(lo, "rd+") || (!bracket && !strcmp(raw, "RD"))) snprintf(svc, sizeof svc, "RD");
+    else if (!strcmp(raw, "AR") || !strcmp(lo, "ara") || !strcmp(lo, "arabic") || !strcmp(lo, "arab")) arabic = 1;
+    else if (!strcmp(lo, "multi") || !strcmp(lo, "multisubs") || !strcmp(lo, "dual")) multi = 1;
+    else known = 0;
+    if (!known) { /* not understood: kept as it came, in the small line */
+      if (rl + strlen(w) + 6 < sizeof c->rest) { rl += snprintf(c->rest + rl, sizeof c->rest - rl, "%s%s", !rl ? "" : sepNext ? " \xc2\xb7 " : " ", w); } sepNext = 0; }
+    else if (rl) sepNext = 1; /* (something understood between two words kept: they read apart) */
+    snprintf(prev, sizeof prev, "%s", lo); (void)inName; }
+  /* the small line: separators left alone at its ends or doubled, gone */
+  { char *r = c->rest; for (int pass = 0; pass < 4; pass++) { static const char *seps[] = { "\xc2\xb7", "|", "\xc2\xbb", "-", 0 }; for (const char *const *sp = seps; *sp; sp++) { size_t sl = strlen(*sp); size_t L = strlen(r); while (L >= sl && !strncmp(r, *sp, sl)) { memmove(r, r + sl, L - sl + 1); while (*r == ' ') memmove(r, r + 1, strlen(r)); L = strlen(r); } L = strlen(r); while (L >= sl && !strcmp(r + L - sl, *sp)) { r[L - sl] = 0; L = strlen(r); while (L && r[L - 1] == ' ') r[--L] = 0; } } }
+    for (char *d; (d = strstr(r, "\xc2\xb7 \xc2\xb7")); ) memmove(d, d + 3, strlen(d + 3) + 1); }
+  if (si->from[0]) { size_t L = strlen(c->rest); snprintf(c->rest + L, sizeof c->rest - L, "%s%s", L ? " \xc2\xb7 " : "", si->from); }
+  if (si->size[0] && !size[0]) snprintf(size, sizeof size, "%s", si->size);
+  if (si->flags[0]) { if (strstr(si->flags, "SA") || strstr(si->flags, "EG") || strstr(si->flags, "AE")) arabic = 1; }
+  if (dv) snprintf(hdr, sizeof hdr, "%s", hdr[0] ? "DV \xc2\xb7 HDR" : "Dolby Vision");
+  sc_add(c->head, &c->nh, 5, res, CH_HEAD); sc_add(c->head, &c->nh, 5, hdr, CH_HEAD); sc_add(c->head, &c->nh, 5, src, warn ? CH_WARN : CH_HEAD);
+  if (instant) sc_add(c->chip, &c->nc, 14, T("Instant"), CH_GOOD); if (svc[0]) sc_add(c->chip, &c->nc, 14, svc, CH_PLAIN);
+  if (arabic) sc_add(c->chip, &c->nc, 14, T("Arabic"), CH_LANG); else if (multi) sc_add(c->chip, &c->nc, 14, T("Several languages"), CH_LANG);
+  sc_add(c->chip, &c->nc, 14, size, CH_PLAIN); sc_add(c->chip, &c->nc, 14, codec, CH_PLAIN); if (tenbit) sc_add(c->chip, &c->nc, 14, "10-bit", CH_PLAIN);
+  sc_add(c->chip, &c->nc, 14, aud, CH_PLAIN); sc_add(c->chip, &c->nc, 14, chn, CH_PLAIN); sc_add(c->chip, &c->nc, 14, rate, CH_PLAIN);
+  if (si->seeds[0]) { char sd[48]; snprintf(sd, sizeof sd, "%s", T1("{n} seeds", "n", si->seeds)); sc_add(c->chip, &c->nc, 14, sd, CH_PLAIN); }
+  { char *r = c->rest; while (*r == ' ') memmove(r, r + 1, strlen(r)); }
+  return c->nh + c->nc >= 2; } /* (too little understood: the stream stays as its addon wrote it) */
+/* the chips laid out from the start of the card, a new row when one is full; its height (drawn only when draw) */
+static float sc_flow(const SChip *a, int n, float x0, float y, float maxw, int big, int draw) {
+  float x = x0, h = big ? 42 : 36, gap = 8; int px = big ? F_TINY + 2 : F_TINY, rows = n ? 1 : 0;
+  for (int i = 0; i < n; i++) { float w = text_width(a[i].t, px, big ? 800 : 700, 0) + (big ? 28 : 24); if (x > x0 && x + w > x0 + maxw) { x = x0; y += h + gap; rows++; }
+    if (draw) { uint32_t bg, fg; int ring = 0;
+      switch (a[i].k) { case CH_HEAD: bg = i == 0 ? WHITE_A(240) : WHITE_A(34); fg = i == 0 ? RGB(0x12, 0x12, 0x16) : WHITE_A(245); break;
+        case CH_GOOD: bg = col_alpha(ACC, 0.85f); fg = ACC_FG; break; case CH_LANG: bg = RGBA(0x1f, 0x9d, 0x55, 200); fg = WHITE_A(250); break;
+        case CH_WARN: bg = RGBA(0xd9, 0x5a, 0x2b, 210); fg = WHITE_A(250); break; default: bg = WHITE_A(14); fg = WHITE_A(215); ring = 1; }
+      gfx_rrect(x, y, w, h, big ? 12 : h / 2, bg); if (ring) gfx_ring(x, y, w, h, h / 2, 1, WHITE_A(26));
+      text_draw(a[i].t, x + w / 2, y + h / 2 - text_line_height(px) / 2.0f, px, big ? 800 : 700, fg, 0, 0, ALIGN_CENTER); }
+    x += w + gap; }
+  return rows ? rows * h + (rows - 1) * gap : 0; }
 static void st_draw(float a) { ph_fly_ready(&S.it);
   float h = SB_H - INS_T - 60, y = sheet_panel(h, a), cw = SB_W - 2 * PAD;
   /* the title: its logo, else its name */
@@ -173,17 +265,27 @@ static void st_draw(float a) { ph_fly_ready(&S.it);
     StFacts fx; int isFx = st_facts(si.title, &fx); const FxAr *ar = NULL; /* (OUSWISFLIX: a title's facts: the card below) */
     if (isFx) { char yr[8] = ""; const char *rl = strstr(si.title, "Release:"); if (rl) { rl += 8; while (*rl == ' ') rl++; if (isdigit((unsigned char)rl[0]) && isdigit((unsigned char)rl[3])) snprintf(yr, sizeof yr, "%.4s", rl); } ar = fx_ar(si.name, yr); }
     const char *ovr = isFx ? (ar && ar->over[0] ? ar->over : fx.over) : ""; if (isFx && ar && ar->name[0]) snprintf(si.name, sizeof si.name, "%s", ar->name);
-    int nt = isFx ? (ovr[0] ? text_wrap_count(ovr, iw, 3, F_TINY + 1, 500, 0) : 0) : si.title[0] ? text_wrap_count(si.title, iw, 4, F_TINY + 1, 500, 0) : 0; float lh = 30, rh = 22 + 40 + nt * lh + (si.stats[0] ? 40 : 0) + 18;
+    SCard scd; int isSc = !isFx && st_card(&si, s2->name, &scd); float hh1 = 0, hh2 = 0; /* (OUSWISFLIX: any other stream: its chips) */
+    if (isSc) { if (!scd.nh) snprintf(scd.head[0].t, sizeof scd.head[0].t, "%s", ""); hh1 = scd.nh ? sc_flow(scd.head, scd.nh, 0, 0, iw - 200, 1, 0) : 0; hh2 = sc_flow(scd.chip, scd.nc, 0, 0, iw, 0, 0); }
+    int nt = isFx ? (ovr[0] ? text_wrap_count(ovr, iw, 3, F_TINY + 1, 500, 0) : 0) : isSc ? (scd.rest[0] ? text_wrap_count(scd.rest, iw, 2, F_TINY, 500, 0) : 0) : si.title[0] ? text_wrap_count(si.title, iw, 4, F_TINY + 1, 500, 0) : 0; float lh = 30, rh = 22 + 40 + nt * lh + (si.stats[0] && !isSc ? 40 : 0) + 18;
+    if (isSc) { rh = 22 + (scd.nh ? hh1 : 40) + 12 + (hh2 > 0 ? hh2 + 12 : 0) + nt * 28 + 16; }
     if (isFx) rh += (fx.rating[0] || fx.date[0] || fx.pop[0] ? 50 : 0) + (fx.ng ? 50 : 0) + (nt ? 6 : 0); if (rh < 104) rh = 104;
     if (ry + rh > top - 10 && ry < bot + 10) {
       float pk = press_hv(rx, ry, rw - 84, rh), sc = 1 - 0.015f * pk + 0.015f * phHv; gfx_scale_push(sc, sc, rx + rw / 2, ry + rh / 2);
       gfx_rrect(rx, ry, rw, rh, 22, best ? col_alpha(ACC, 0.18f) : WHITE_A(pk > 0 ? (int)(10 + 20 * pk) : 8)); if (best) gfx_ring(rx, ry, rw, rh, 22, 1.5f, col_alpha(ACC2, 0.7f));
       /* its name, then its tags on the same line (never over the words) */
-      float x = rx + 20, y1 = ry + 22, nw = text_draw(si.name, x, y1 + 18 - text_line_height(F_SMALL + 1) / 2.0f, F_SMALL + 1, 800, WHITE_A(best ? 255 : 240), 0, iw - 200, ALIGN_START); x += nw + 14;
+      float x = rx + 20, y1 = ry + 22, nw;
+      if (isSc && scd.nh) { /* the picture, its kind of copy: the card's headline chips (the tags after them on their row) */
+        float hx = x; for (int q = 0; q < scd.nh; q++) { float w = text_width(scd.head[q].t, F_TINY + 2, 800, 0) + 28; if (hx + w > rx + 20 + iw - 200) break; hx += w + 8; }
+        sc_flow(scd.head, scd.nh, x, y1 - 3, iw - 200, 1, 1); nw = hx - x - 8; }
+      else nw = text_draw(si.name, x, y1 + 18 - text_line_height(F_SMALL + 1) / 2.0f, F_SMALL + 1, 800, WHITE_A(best ? 255 : 240), 0, iw - 200, ALIGN_START);
+      x += nw + 14;
       if (s2->p2p) { float bw = text_width("P2P", F_TINY, 800, 0.5f) + 20; gfx_rrect(x, y1 + 3, bw, 30, 15, col_alpha(ACC, 0.4f)); text_draw("P2P", x + 10, y1 + 18 - text_line_height(F_TINY) / 2.0f, F_TINY, 800, ACC3, 0.5f, 0, ALIGN_LEFT); x += bw + 8; }
       if (best) { const char *bl = T("Best fit"); float bw = text_width(bl, F_TINY, 800, 0) + 20; gfx_rrect(x, y1 + 3, bw, 30, 15, ACC); text_draw(bl, x + 10, y1 + 18 - text_line_height(F_TINY) / 2.0f, F_TINY, 800, ACC_FG, 0, 0, ALIGN_LEFT); }
       float ty2 = y1 + 46;
-      if (isFx) { /* the facts: the rating, its votes, the date and how popular it is; then its genres; then its story */
+      if (isSc) { ty2 = y1 + (scd.nh ? hh1 : 40) + 12 - 3; if (scd.nc) { sc_flow(scd.chip, scd.nc, rx + 20, ty2, iw, 0, 1); ty2 += hh2 + 12; }
+        if (nt) text_draw_wrapped(scd.rest, rx + 20, ty2, iw, 2, F_TINY, 500, WHITE_A(150), 0, ALIGN_START, 28); }
+      else if (isFx) { /* the facts: the rating, its votes, the date and how popular it is; then its genres; then its story */
         float cx = rx + 20, ch = 38, cyy = ty2 + 2; int any = 0;
         if (fx.rating[0]) { float bw = text_width(fx.rating, F_TINY + 1, 800, 0) + 20 + 30; gfx_rrect(cx, cyy, bw, ch, ch / 2, RGB(0xf5, 0xc5, 0x18)); icon_draw("star", cx + 10, cyy + ch / 2 - 11, 22, RGB(0x14, 0x12, 0x0a)); text_draw(fx.rating, cx + 36, cyy + ch / 2 - text_line_height(F_TINY + 1) / 2.0f, F_TINY + 1, 800, RGB(0x14, 0x12, 0x0a), 0, 0, ALIGN_LEFT); cx += bw + 10; any = 1; }
         const char *ln[3]; char vb[64], pb[64]; int nl = 0; if (fx.votes[0]) { snprintf(vb, sizeof vb, "%s", T1("{n} votes", "n", fx.votes)); ln[nl++] = vb; } if (fx.date[0]) ln[nl++] = fx.date; if (fx.pop[0]) { snprintf(pb, sizeof pb, "%s", T1("Popularity {n}", "n", fx.pop)); ln[nl++] = pb; }
@@ -192,7 +294,7 @@ static void st_draw(float a) { ph_fly_ready(&S.it);
         if (fx.ng) { float gx = rx + 20, gh = 36; for (int q = 0; q < fx.ng; q++) { char gl[96]; fx_genre(fx.genre[q], gl, sizeof gl); float bw = text_width(gl, F_TINY, 600, 0) + 26; if (gx + bw > rx + 20 + iw) break; gfx_rrect(gx, ty2 + 2, bw, gh, 10, col_alpha(ACC, 0.22f)); text_draw(gl, gx + 13, ty2 + 2 + gh / 2 - text_line_height(F_TINY) / 2.0f, F_TINY, 600, WHITE_A(230), 0, 0, ALIGN_LEFT); gx += bw + 8; } ty2 += 50; }
         if (nt) { text_draw_wrapped(ovr, rx + 20, ty2 + 4, iw, 3, F_TINY + 1, 500, WHITE_A(190), 0, ALIGN_START, lh); ty2 += nt * lh + 6; } }
       else if (nt) { text_draw_wrapped(si.title, rx + 20, ty2, iw, 4, F_TINY + 1, 500, WHITE_A(200), 0, ALIGN_START, lh); ty2 += nt * lh; }
-      if (si.stats[0]) text_draw(si.stats, rx + 20, ty2 + 8, F_TINY, 700, TXT3, 0, iw, ALIGN_START);
+      if (si.stats[0] && !isSc) text_draw(si.stats, rx + 20, ty2 + 8, F_TINY, 700, TXT3, 0, iw, ALIGN_START);
       gfx_scale_pop(); hit_act(rx, ry, rw - 84, rh, play_act, i, 0);
       { float fx, fy, fx0, fy0; int held; static int fired; int down = ph_finger(&fx, &fy, &fx0, &fy0, &held); if (!down) { fired = 0; stHoldSkip = 0; } if (stHoldSkip) fired = 1; /* a hold on the card: its menu */
         if (down && held && !fired && stPop < 0 && fx0 >= rx && fx0 < rx + rw && fy0 >= ry && fy0 < ry + rh && fy0 > top && fy0 < bot) { fired = 1; stPop = i; stPopArmed = 0; stHoldAt = app_now(); ph_hold_mark(); pplat_haptic_k(HK_POP, 0.8f); } }

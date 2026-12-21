@@ -136,5 +136,12 @@
  "Talk": "حواري",
  "Politics": "سياسة",
  "Science Fiction": "خيال علمي",
- "TV Movie": "فيلم تلفزيوني"
+ "TV Movie": "فيلم تلفزيوني",
+ "Remux": "ريمكس",
+ "Blu-ray": "بلوراي",
+ "Web": "ويب",
+ "From TV": "من التلفزيون",
+ "Cinema copy": "نسخة سينما",
+ "Several languages": "عدة لغات",
+ "{n} Kbps": "{n} كيلوبت/ث"
 }
