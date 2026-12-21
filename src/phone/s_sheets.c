@@ -22,6 +22,7 @@
 #include "screens/detail.h"
 #include "core/live.h"
 #include "core/notify.h"
+#include "core/tmdb.h"
 
 /* ---- streams ---- */
 #define MAXS 400
@@ -81,6 +82,45 @@ static void st_info(const Stream *st, StInfo *o) { memset(o, 0, sizeof *o);
   if (size[0]) L += snprintf(o->stats + L, sizeof o->stats - L, "%s%s", L ? "  \xc2\xb7  " : "", size);
   if (from[0]) L += snprintf(o->stats + L, sizeof o->stats - L, "%s%s", L ? "  \xc2\xb7  " : "", from);
   if (flags[0] && L < sizeof o->stats) snprintf(o->stats + L, sizeof o->stats - L, "%s%s", L ? "  \xc2\xb7  " : "", flags); }
+/* OUSWISFLIX: a stream whose words are a title's facts, as some addons write them ("Release: … Rating: 7.20 / 10 (45 votes)
+   Genre: Crime | Drama Popularity: … Overview: …"): read into their parts and shown as a card in the app's language
+   (the rating a badge, the genres small pills, the story under them). The story and the name in Arabic come from TMDB
+   when it knows a title of that name and year; otherwise they stay as the addon wrote them. Only what is shown changes:
+   the stream, its addon and what is asked of it stay the same. */
+typedef struct { char date[16], rating[12], votes[16], pop[16], genre[6][48], over[600]; int ng; } StFacts;
+static void fx_trim(char *s) { size_t L = strlen(s); while (L && (s[L - 1] == ' ' || s[L - 1] == '|' || s[L - 1] == ',')) s[--L] = 0; size_t i = 0; while (s[i] == ' ') i++; if (i) memmove(s, s + i, strlen(s + i) + 1); }
+static int st_facts(const char *t, StFacts *f) {
+  static const char *lbl[5] = { "Release:", "Rating:", "Genre:", "Popularity:", "Overview:" }; const char *at[5]; int found = 0;
+  memset(f, 0, sizeof *f); for (int k = 0; k < 5; k++) { at[k] = strstr(t, lbl[k]); if (at[k]) found++; }
+  if (found < 3 || (!at[0] && !at[1])) return 0;
+  for (int k = 0; k < 5; k++) { if (!at[k]) continue; const char *v = at[k] + strlen(lbl[k]), *e = v + strlen(v);
+    for (int j = 0; j < 5; j++) if (at[j] && at[j] > at[k] && at[j] < e) e = at[j];
+    char b[600]; size_t n = (size_t)(e - v); if (n >= sizeof b) n = sizeof b - 1; memcpy(b, v, n); b[n] = 0; fx_trim(b);
+    if (k == 0) { int y, m, d; if (sscanf(b, "%4d-%2d-%2d", &y, &m, &d) == 3 && m >= 1 && m <= 12) { static const char *mon[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }; snprintf(f->date, sizeof f->date, "%d %s %d", d, T(mon[m - 1]), y); } else snprintf(f->date, sizeof f->date, "%.15s", b); }
+    else if (k == 1) { float r; if (sscanf(b, "%f", &r) == 1 && r > 0) snprintf(f->rating, sizeof f->rating, "%.1f", r); const char *p = strchr(b, '('); if (p) { int vn = atoi(p + 1); if (vn > 0) snprintf(f->votes, sizeof f->votes, "%d", vn); } }
+    else if (k == 2) { char *sv, *g; for (g = strtok_r(b, "|,", &sv); g && f->ng < 6; g = strtok_r(NULL, "|,", &sv)) { char c[48]; int cl = 0; for (const unsigned char *q = (const unsigned char *)g; *q && cl < 46; q++) if (*q < 0x80 && (isalnum(*q) || *q == ' ' || *q == '&' || *q == '-')) c[cl++] = (char)*q; c[cl] = 0; fx_trim(c); if (c[0]) snprintf(f->genre[f->ng++], 48, "%s", c); } }
+    else if (k == 3) { float pv; if (sscanf(b, "%f", &pv) == 1 && pv > 0) snprintf(f->pop, sizeof f->pop, "%.1f", pv); }
+    else snprintf(f->over, sizeof f->over, "%s", b); }
+  return 1; }
+/* a genre in the app's language: "Action & Adventure" as its two words, each translated */
+static void fx_genre(const char *g, char *out, size_t cap) { char b[48]; snprintf(b, sizeof b, "%s", g); char *amp = strstr(b, " & ");
+  if (!amp) { snprintf(out, cap, "%s", T(b)); return; } *amp = 0; snprintf(out, cap, "%s%s%s", T(b), i18n_rtl() ? " \xd9\x88" : " & ", T(amp + 3)); }
+/* the Arabic name and story from TMDB, asked once per name and year (kept for the session) */
+typedef struct { char key[200], year[8], name[200], over[1400]; int st; } FxAr;
+static FxAr fxar[48]; static int fxarN;
+static void on_fxar(int st, const unsigned char *b, size_t n, void *ud) { (void)n; FxAr *a = &fxar[(intptr_t)ud]; a->st = 3; cJSON *j = st == 200 ? net_json(b) : NULL; const cJSON *r;
+  cJSON_ArrayForEach(r, js_arr(j, "results")) { const char *d = js_str(r, "first_air_date", js_str(r, "release_date", "")); if (strncmp(d, a->year, 4)) continue;
+    const char *nm = js_str(r, "name", js_str(r, "title", "")), *ov = js_str(r, "overview", "");
+    if (*nm && (unsigned char)nm[0] >= 0xd8 && (unsigned char)nm[0] <= 0xdb) snprintf(a->name, sizeof a->name, "%s", nm); /* (written in Arabic letters: TMDB has an Arabic name) */
+    if (*ov) { for (const unsigned char *q = (const unsigned char *)ov; *q; q++) if (*q >= 0xd8 && *q <= 0xdb) { snprintf(a->over, sizeof a->over, "%s", ov); break; } }
+    a->st = 2; break; }
+  net_json_free(j); }
+static const FxAr *fx_ar(const char *name, const char *year) {
+  if (!i18n_rtl() || strcmp(i18n_lang(), "ar") || !name[0] || strlen(year) != 4 || !tmdb_has_key()) return NULL; char key[200]; snprintf(key, sizeof key, "%s|%s", name, year);
+  for (int i = 0; i < fxarN; i++) if (!strcmp(fxar[i].key, key)) return fxar[i].st == 2 ? &fxar[i] : NULL;
+  if (fxarN >= (int)(sizeof fxar / sizeof fxar[0])) return NULL; FxAr *a = &fxar[fxarN]; memset(a, 0, sizeof *a); snprintf(a->key, sizeof a->key, "%s", key); snprintf(a->year, sizeof a->year, "%s", year); a->st = 1;
+  char q[400], p[520]; size_t L = 0; for (const unsigned char *c = (const unsigned char *)name; *c && L + 4 < sizeof q; c++) { if (isalnum(*c) || *c == '-' || *c == '.' || *c == '_') q[L++] = (char)*c; else L += snprintf(q + L, sizeof q - L, "%%%02X", *c); } q[L] = 0;
+  snprintf(p, sizeof p, "/search/multi?language=ar&include_adult=false&query=%s", q); if (!tmdb_request(p, on_fxar, (void *)(intptr_t)fxarN)) a->st = 3; fxarN++; return NULL; }
 static void st_draw(float a) { ph_fly_ready(&S.it);
   float h = SB_H - INS_T - 60, y = sheet_panel(h, a), cw = SB_W - 2 * PAD;
   /* the title: its logo, else its name */
@@ -130,7 +170,11 @@ static void st_draw(float a) { ph_fly_ready(&S.it);
     if (rowAt[i] == 0) rowAt[i] = stFresh || listA.v < 0.99f || a < 0.99f ? -1 : now + 0.05 * (newN < 8 ? newN++ : 8); /* a card that came while its list was in view: in after the one before it */
     float rk = rowAt[i] < 0 ? 1 : ease_apply(EASE_OUT, clampf((float)((now - rowAt[i]) / 0.34), 0, 1)); if (rk < 0.999f) { gfx_opacity_push(rk); gfx_offset_push(0, 26 * (1 - rk)); }
     StInfo si; st_info(s2, &si); float rx = PAD - 6, rw = cw + 12, iw = rw - 40 - 84; int best = i == S.best;
-    int nt = si.title[0] ? text_wrap_count(si.title, iw, 4, F_TINY + 1, 500, 0) : 0; float lh = 30, rh = 22 + 40 + nt * lh + (si.stats[0] ? 40 : 0) + 18; if (rh < 104) rh = 104;
+    StFacts fx; int isFx = st_facts(si.title, &fx); const FxAr *ar = NULL; /* (OUSWISFLIX: a title's facts: the card below) */
+    if (isFx) { char yr[8] = ""; const char *rl = strstr(si.title, "Release:"); if (rl) { rl += 8; while (*rl == ' ') rl++; if (isdigit((unsigned char)rl[0]) && isdigit((unsigned char)rl[3])) snprintf(yr, sizeof yr, "%.4s", rl); } ar = fx_ar(si.name, yr); }
+    const char *ovr = isFx ? (ar && ar->over[0] ? ar->over : fx.over) : ""; if (isFx && ar && ar->name[0]) snprintf(si.name, sizeof si.name, "%s", ar->name);
+    int nt = isFx ? (ovr[0] ? text_wrap_count(ovr, iw, 3, F_TINY + 1, 500, 0) : 0) : si.title[0] ? text_wrap_count(si.title, iw, 4, F_TINY + 1, 500, 0) : 0; float lh = 30, rh = 22 + 40 + nt * lh + (si.stats[0] ? 40 : 0) + 18;
+    if (isFx) rh += (fx.rating[0] || fx.date[0] || fx.pop[0] ? 50 : 0) + (fx.ng ? 50 : 0) + (nt ? 6 : 0); if (rh < 104) rh = 104;
     if (ry + rh > top - 10 && ry < bot + 10) {
       float pk = press_hv(rx, ry, rw - 84, rh), sc = 1 - 0.015f * pk + 0.015f * phHv; gfx_scale_push(sc, sc, rx + rw / 2, ry + rh / 2);
       gfx_rrect(rx, ry, rw, rh, 22, best ? col_alpha(ACC, 0.18f) : WHITE_A(pk > 0 ? (int)(10 + 20 * pk) : 8)); if (best) gfx_ring(rx, ry, rw, rh, 22, 1.5f, col_alpha(ACC2, 0.7f));
@@ -138,7 +182,16 @@ static void st_draw(float a) { ph_fly_ready(&S.it);
       float x = rx + 20, y1 = ry + 22, nw = text_draw(si.name, x, y1 + 18 - text_line_height(F_SMALL + 1) / 2.0f, F_SMALL + 1, 800, WHITE_A(best ? 255 : 240), 0, iw - 200, ALIGN_START); x += nw + 14;
       if (s2->p2p) { float bw = text_width("P2P", F_TINY, 800, 0.5f) + 20; gfx_rrect(x, y1 + 3, bw, 30, 15, col_alpha(ACC, 0.4f)); text_draw("P2P", x + 10, y1 + 18 - text_line_height(F_TINY) / 2.0f, F_TINY, 800, ACC3, 0.5f, 0, ALIGN_LEFT); x += bw + 8; }
       if (best) { const char *bl = T("Best fit"); float bw = text_width(bl, F_TINY, 800, 0) + 20; gfx_rrect(x, y1 + 3, bw, 30, 15, ACC); text_draw(bl, x + 10, y1 + 18 - text_line_height(F_TINY) / 2.0f, F_TINY, 800, ACC_FG, 0, 0, ALIGN_LEFT); }
-      float ty2 = y1 + 46; if (nt) { text_draw_wrapped(si.title, rx + 20, ty2, iw, 4, F_TINY + 1, 500, WHITE_A(200), 0, ALIGN_START, lh); ty2 += nt * lh; }
+      float ty2 = y1 + 46;
+      if (isFx) { /* the facts: the rating, its votes, the date and how popular it is; then its genres; then its story */
+        float cx = rx + 20, ch = 38, cyy = ty2 + 2; int any = 0;
+        if (fx.rating[0]) { float bw = text_width(fx.rating, F_TINY + 1, 800, 0) + 20 + 30; gfx_rrect(cx, cyy, bw, ch, ch / 2, RGB(0xf5, 0xc5, 0x18)); icon_draw("star", cx + 10, cyy + ch / 2 - 11, 22, RGB(0x14, 0x12, 0x0a)); text_draw(fx.rating, cx + 36, cyy + ch / 2 - text_line_height(F_TINY + 1) / 2.0f, F_TINY + 1, 800, RGB(0x14, 0x12, 0x0a), 0, 0, ALIGN_LEFT); cx += bw + 10; any = 1; }
+        const char *ln[3]; char vb[64], pb[64]; int nl = 0; if (fx.votes[0]) { snprintf(vb, sizeof vb, "%s", T1("{n} votes", "n", fx.votes)); ln[nl++] = vb; } if (fx.date[0]) ln[nl++] = fx.date; if (fx.pop[0]) { snprintf(pb, sizeof pb, "%s", T1("Popularity {n}", "n", fx.pop)); ln[nl++] = pb; }
+        for (int q = 0; q < nl; q++) { float bw = text_width(ln[q], F_TINY, 700, 0) + 26; if (cx + bw > rx + 20 + iw) break; gfx_rrect(cx, cyy, bw, ch, ch / 2, WHITE_A(16)); gfx_ring(cx, cyy, bw, ch, ch / 2, 1, WHITE_A(26)); text_draw(ln[q], cx + 13, cyy + ch / 2 - text_line_height(F_TINY) / 2.0f, F_TINY, 700, WHITE_A(215), 0, 0, ALIGN_LEFT); cx += bw + 8; any = 1; }
+        if (any) ty2 += 50;
+        if (fx.ng) { float gx = rx + 20, gh = 36; for (int q = 0; q < fx.ng; q++) { char gl[96]; fx_genre(fx.genre[q], gl, sizeof gl); float bw = text_width(gl, F_TINY, 600, 0) + 26; if (gx + bw > rx + 20 + iw) break; gfx_rrect(gx, ty2 + 2, bw, gh, 10, col_alpha(ACC, 0.22f)); text_draw(gl, gx + 13, ty2 + 2 + gh / 2 - text_line_height(F_TINY) / 2.0f, F_TINY, 600, WHITE_A(230), 0, 0, ALIGN_LEFT); gx += bw + 8; } ty2 += 50; }
+        if (nt) { text_draw_wrapped(ovr, rx + 20, ty2 + 4, iw, 3, F_TINY + 1, 500, WHITE_A(190), 0, ALIGN_START, lh); ty2 += nt * lh + 6; } }
+      else if (nt) { text_draw_wrapped(si.title, rx + 20, ty2, iw, 4, F_TINY + 1, 500, WHITE_A(200), 0, ALIGN_START, lh); ty2 += nt * lh; }
       if (si.stats[0]) text_draw(si.stats, rx + 20, ty2 + 8, F_TINY, 700, TXT3, 0, iw, ALIGN_START);
       gfx_scale_pop(); hit_act(rx, ry, rw - 84, rh, play_act, i, 0);
       { float fx, fy, fx0, fy0; int held; static int fired; int down = ph_finger(&fx, &fy, &fx0, &fy0, &held); if (!down) { fired = 0; stHoldSkip = 0; } if (stHoldSkip) fired = 1; /* a hold on the card: its menu */

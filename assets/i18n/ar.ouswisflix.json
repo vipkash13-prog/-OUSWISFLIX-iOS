@@ -127,5 +127,14 @@
  "Large text": "خط كبير",
  "Outlined text": "خط بحدود",
  "Transparent background": "خلفية شفافة",
- "Speed": "السرعة"
+ "Speed": "السرعة",
+ "{n} votes": "{n} صوت",
+ "Popularity {n}": "الرواج {n}",
+ "Kids": "أطفال",
+ "Soap": "مسلسل طويل",
+ "Reality": "واقع",
+ "Talk": "حواري",
+ "Politics": "سياسة",
+ "Science Fiction": "خيال علمي",
+ "TV Movie": "فيلم تلفزيوني"
 }
