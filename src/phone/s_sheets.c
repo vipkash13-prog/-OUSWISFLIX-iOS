@@ -266,7 +266,7 @@ static void st_draw(float a) { ph_fly_ready(&S.it);
     if (isFx) { char yr[8] = ""; const char *rl = strstr(si.title, "Release:"); if (rl) { rl += 8; while (*rl == ' ') rl++; if (isdigit((unsigned char)rl[0]) && isdigit((unsigned char)rl[3])) snprintf(yr, sizeof yr, "%.4s", rl); } ar = fx_ar(si.name, yr); }
     const char *ovr = isFx ? (ar && ar->over[0] ? ar->over : fx.over) : ""; if (isFx && ar && ar->name[0]) snprintf(si.name, sizeof si.name, "%s", ar->name);
     SCard scd; int isSc = !isFx && st_card(&si, s2->name, &scd); float hh1 = 0, hh2 = 0; /* (OUSWISFLIX: any other stream: its chips) */
-    if (isSc) { if (!scd.nh) snprintf(scd.head[0].t, sizeof scd.head[0].t, "%s", ""); hh1 = scd.nh ? sc_flow(scd.head, scd.nh, 0, 0, iw - 200, 1, 0) : 0; hh2 = sc_flow(scd.chip, scd.nc, 0, 0, iw, 0, 0); }
+    if (isSc) { if (!scd.nh) snprintf(scd.head[0].t, sizeof scd.head[0].t, "%s", ""); hh1 = scd.nh ? sc_flow(scd.head, scd.nh, 0, 0, iw - ((s2->p2p ? text_width("P2P", F_TINY, 800, 0.5f) + 28 : 0) + (best ? text_width(T("Best fit"), F_TINY, 800, 0) + 28 : 0) + 14), 1, 0) : 0; hh2 = sc_flow(scd.chip, scd.nc, 0, 0, iw, 0, 0); }
     int nt = isFx ? (ovr[0] ? text_wrap_count(ovr, iw, 3, F_TINY + 1, 500, 0) : 0) : isSc ? (scd.rest[0] ? text_wrap_count(scd.rest, iw, 2, F_TINY, 500, 0) : 0) : si.title[0] ? text_wrap_count(si.title, iw, 4, F_TINY + 1, 500, 0) : 0; float lh = 30, rh = 22 + 40 + nt * lh + (si.stats[0] && !isSc ? 40 : 0) + 18;
     if (isSc) { rh = 22 + (scd.nh ? hh1 : 40) + 12 + (hh2 > 0 ? hh2 + 12 : 0) + nt * 28 + 16; }
     if (isFx) rh += (fx.rating[0] || fx.date[0] || fx.pop[0] ? 50 : 0) + (fx.ng ? 50 : 0) + (nt ? 6 : 0); if (rh < 104) rh = 104;
@@ -276,8 +276,9 @@ static void st_draw(float a) { ph_fly_ready(&S.it);
       /* its name, then its tags on the same line (never over the words) */
       float x = rx + 20, y1 = ry + 22, nw;
       if (isSc && scd.nh) { /* the picture, its kind of copy: the card's headline chips (the tags after them on their row) */
-        float hx = x; for (int q = 0; q < scd.nh; q++) { float w = text_width(scd.head[q].t, F_TINY + 2, 800, 0) + 28; if (hx + w > rx + 20 + iw - 200) break; hx += w + 8; }
-        sc_flow(scd.head, scd.nh, x, y1 - 3, iw - 200, 1, 1); nw = hx - x - 8; }
+        float tagW = (s2->p2p ? text_width("P2P", F_TINY, 800, 0.5f) + 28 : 0) + (best ? text_width(T("Best fit"), F_TINY, 800, 0) + 28 : 0) + 14; /* (room kept for the tags after them, never more) */
+        float hx = x; for (int q = 0; q < scd.nh; q++) { float w = text_width(scd.head[q].t, F_TINY + 2, 800, 0) + 28; if (hx + w > rx + 20 + iw - tagW) break; hx += w + 8; }
+        sc_flow(scd.head, scd.nh, x, y1 - 3, iw - tagW, 1, 1); nw = hx - x - 8; }
       else nw = text_draw(si.name, x, y1 + 18 - text_line_height(F_SMALL + 1) / 2.0f, F_SMALL + 1, 800, WHITE_A(best ? 255 : 240), 0, iw - 200, ALIGN_START);
       x += nw + 14;
       if (s2->p2p) { float bw = text_width("P2P", F_TINY, 800, 0.5f) + 20; gfx_rrect(x, y1 + 3, bw, 30, 15, col_alpha(ACC, 0.4f)); text_draw("P2P", x + 10, y1 + 18 - text_line_height(F_TINY) / 2.0f, F_TINY, 800, ACC3, 0.5f, 0, ALIGN_LEFT); x += bw + 8; }
