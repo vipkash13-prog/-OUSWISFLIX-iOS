@@ -25,8 +25,9 @@
 #include "core/tmdb.h"
 
 /* ---- streams ---- */
-#define MAXS 400
-static struct { Item it; char vid[SB_VID], ep[300]; Stream *s; int n; char grp[MAXS][96]; unsigned tok; int pending, count, done; Scroll v; char addons[12][96]; int na, only; int best; } S;
+#define MAXS 1000 /* (OUSWISFLIX: 400 before: one addon with hundreds left none for those after it) */
+#define NA_MAX 48 /* addons the sources sheet gives a tab (12 before: the rest were never shown) */
+static struct { Item it; char vid[SB_VID], ep[300]; Stream *s; int n; char grp[MAXS][96]; unsigned tok; int pending, count, done; Scroll v; char addons[NA_MAX][96]; int na, only; int best; } S;
 /* OUSWISFLIX: each opening of the list has its own number: an earlier request still answering (the list opened again,
    another episode) neither adds its links nor says "all answered" for this one (an addon still thinking read
    "Nothing from this addon") */
@@ -235,12 +236,12 @@ static void st_draw(float a) { ph_fly_ready(&S.it);
     icon_draw(on ? "ph_check" : "eye", px + 18, py + ph / 2 - 14, 28, on ? ACC_FG : WHITE_A(230)); text_draw(lb, px + 54, py + ph / 2 - text_line_height(F_SMALL) / 2.0f, F_SMALL, 700, on ? ACC_FG : WHITE_A(235), 0, 0, ALIGN_START);
     gfx_scale_pop(); hit_act(px, py, pw, ph, ep_seen_act, 0, 0); }
   /* the tabs: every addon, with how many it found */
-  int cnt[12] = { 0 }; for (int i = 0; i < S.n; i++) for (int k = 0; k < S.na; k++) if (!strcmp(S.s[i].addon, S.addons[k])) { cnt[k]++; break; }
+  int cnt[NA_MAX] = { 0 }; for (int i = 0; i < S.n; i++) for (int k = 0; k < S.na; k++) if (!strcmp(S.s[i].addon, S.addons[k])) { cnt[k]++; break; }
   if (S.only < 0 || S.only >= S.na) { S.only = 0; if (S.best >= 0) for (int k = 0; k < S.na; k++) if (!strcmp(S.s[S.best].addon, S.addons[k])) S.only = k; } /* the best fit's addon first */
   if (!stPicked && !cnt[S.only]) for (int k = 0; k < S.na; k++) if (cnt[k]) { S.only = k; break; } /* never an empty tab while another has streams */
   float ty = y + 218, th = 64; static Scroll tv; static Tween tX, tW; static int lastTab = -1, dir = 1; static Tween listA;
-  { float x0 = PAD - tv.pos, x = x0, ws[12], onX = 0, onW = 0; char l[12][120]; ph_drag(0, ty, SB_W, th, &tv, 0); scroll_tick(&tv); gfx_clip_push(0, ty - 4, SB_W, th + 8);
-    static Tween twT[12]; float sp[12];
+  { float x0 = PAD - tv.pos, x = x0, ws[NA_MAX], onX = 0, onW = 0; char l[NA_MAX][120]; ph_drag(0, ty, SB_W, th, &tv, 0); scroll_tick(&tv); gfx_clip_push(0, ty - 4, SB_W, th + 8);
+    static Tween twT[NA_MAX]; float sp[NA_MAX];
     for (int k = 0; k < S.na; k++) { snprintf(l[k], 120, "%s  %d", S.addons[k], cnt[k]); float base = text_width(l[k], F_SMALL + 1, 700, 0) + 48, want = base + (!S.done && !cnt[k] ? 30 : 0); /* its width glides as its count comes and its spinner goes */
       if (stFresh || twT[k].v <= 0) tween_set(&twT[k], want); else if (twT[k].to != want) tween_to(&twT[k], want, 0.3f, EASE_WEB); tween_tick(&twT[k], phDt); ws[k] = twT[k].v; sp[k] = clampf((ws[k] - base) / 30, 0, 1);
       gfx_rrect(x, ty, ws[k], th, th / 2, WHITE_A(12)); if (k == S.only) { onX = x - x0; onW = ws[k]; } hit_act(x, ty, ws[k], th, only_act, k, 0); x += ws[k] + 10; }
@@ -341,7 +342,7 @@ void ph_streams_show(const Item *it, const char *vid, const char *epLabel) { int
   dlMode = 0;
   if (S.tok) sb_streams_cancel(S.tok); if (!S.s) S.s = malloc(MAXS * sizeof(Stream));
   S.it = *it; snprintf(S.vid, sizeof S.vid, "%s", vid); snprintf(S.ep, sizeof S.ep, "%s", epLabel ? epLabel : ""); S.n = 0; S.done = 0; S.pending = S.count = 0; memset(&S.v, 0, sizeof S.v); S.only = -1; S.best = -1; stPicked = 0; stHoldSkip = 1; stPop = -1; memset(rowAt, 0, sizeof rowAt); stFresh = 1;
-  S.na = sb_stream_addons(it->type, vid, S.addons, 12);
+  S.na = sb_stream_addons(it->type, vid, S.addons, NA_MAX);
   ph_sheet_open(&stSheet); stGen++; S.tok = sb_streams_ex(it->type, vid, part, done, ans, (void *)stGen);
 }
 
