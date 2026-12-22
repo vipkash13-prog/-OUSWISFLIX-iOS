@@ -17,6 +17,7 @@ int pplat_open_external(const char *url, const char *title) { fprintf(stderr, "[
 void pplat_multicast(int on) { (void)on; }
 int pplat_progress(char *key, int cap, double *pos, double *dur, int *state) { (void)key; (void)cap; (void)pos; (void)dur; (void)state; return 0; }
 int pplat_open_url(const char *url) { fprintf(stderr, "[open] %s\n", url); return 1; }
+int pplat_share_text(const char *fileName, const char *text) { char p[600]; snprintf(p, sizeof p, "/tmp/%s", fileName); FILE *f = fopen(p, "w"); if (!f) return 0; fputs(text, f); fclose(f); fprintf(stderr, "[share] %s\n", p); return 1; } /* (the preview: the file in /tmp) */
 float pplat_keyboard(void) { return 0; }
 float pplat_brightness(float set) { return set >= 0 ? set : 0.5f; }
 float pplat_volume(float set) { return set >= 0 ? set : 0.5f; }

@@ -143,5 +143,10 @@
  "From TV": "من التلفزيون",
  "Cinema copy": "نسخة سينما",
  "Several languages": "عدة لغات",
- "{n} Kbps": "{n} كيلوبت/ث"
+ "{n} Kbps": "{n} كيلوبت/ث",
+ "What went wrong? Your logs are saved in a file on your phone, and you choose where it goes.": "وش اللي صار؟ سجلاتك تنحفظ في ملف على جوالك، وأنت تختار وين يروح.",
+ "The logs are in a file on your phone, with no passwords or links. Save it or send it where you like: nothing goes anywhere by itself.": "السجلات في ملف على جوالك، بدون كلمات مرور أو روابط. احفظه أو أرسله وين ما تبي: ما يروح شي لحاله.",
+ "The logs file is ready": "ملف السجلات جاهز",
+ "Couldn’t make the logs file. Try again in a moment": "تعذّر تجهيز ملف السجلات. حاول مرة ثانية بعد شوي",
+ "Save the logs in a file and send them yourself": "احفظ السجلات في ملف وأرسلها بنفسك"
 }

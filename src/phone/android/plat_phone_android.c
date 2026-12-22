@@ -122,6 +122,7 @@ void pplat_cast_notify(const char *title, const char *sub, const char *art, int 
   if (a) (*e)->DeleteLocalRef(e, a); (*e)->DeleteLocalRef(e, b); (*e)->DeleteLocalRef(e, c); if ((*e)->ExceptionCheck(e)) (*e)->ExceptionClear(e); }
 int pplat_cast_take(int *kind, double *val) { JNIEnv *e = env(); jmethodID m = sm(e, "castTake", "()[J"); if (!m) return 0; jlongArray r = (jlongArray)(*e)->CallStaticObjectMethod(e, cls(e), m); if ((*e)->ExceptionCheck(e)) { (*e)->ExceptionClear(e); return 0; } if (!r) return 0;
   jlong v[2] = { 0, 0 }; (*e)->GetLongArrayRegion(e, r, 0, 2, v); (*e)->DeleteLocalRef(e, r); *kind = (int)v[0]; *val = v[1] / 1000.0; return 1; }
+int pplat_share_text(const char *fileName, const char *text) { (void)fileName; (void)text; return 0; } /* OUSWISFLIX: the iPhone's only for now */
 int pplat_open_url(const char *url) {
   JNIEnv *e = env(); jmethodID m = sm(e, "openUrl", "(Ljava/lang/String;)Z"); if (!m) return 0;
   jstring a = js(e, url); jboolean ok = (*e)->CallStaticBooleanMethod(e, cls(e), m, a); (*e)->DeleteLocalRef(e, a); if ((*e)->ExceptionCheck(e)) { (*e)->ExceptionClear(e); return 0; } return ok; }

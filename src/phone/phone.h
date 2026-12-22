@@ -223,6 +223,7 @@ extern float KB_H;                   /* the keyboard's height in units: what sit
 int   pplat_open_player(const char *url, const char *title, const char *headers, double startSec, const char *key);
 int   pplat_open_external(const char *url, const char *title);
 int   pplat_open_url(const char *url);
+int   pplat_share_text(const char *fileName, const char *text); /* OUSWISFLIX: a text written to a file and the phone's own share sheet over it (save it, send it to yourself); 0 when this phone can't */
 int   pplat_open_external_with(const char *url, const char *title, const char *pkg); /* pkg "" : the phone's chooser */
 int   pplat_video_players(char *out, int cap);  /* "label\tpackage\n" lines */
 void  ph_play_external(const Stream *s, const char *title); /* in the chosen app (Settings), a torrent through the engine's own address */

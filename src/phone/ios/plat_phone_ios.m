@@ -567,6 +567,16 @@ void ios_scope_restore(void) { @autoreleasepool { NSData *b = [NSUserDefaults.st
 }
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)c { pickState = 0; }
 @end
+/* OUSWISFLIX: a text into a file in the app's own temporary folder, then the phone's share sheet over it: the owner saves
+   it in Files or sends it where he likes. Nothing leaves the phone unless he picks where. */
+int pplat_share_text(const char *fileName, const char *text) { @autoreleasepool {
+  if (!gVC || !fileName || !text) return 0;
+  NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:@(fileName)];
+  NSData *d = [NSData dataWithBytes:text length:strlen(text)]; if (![d writeToFile:path atomically:YES]) return 0;
+  UIActivityViewController *a = [[UIActivityViewController alloc] initWithActivityItems:@[ [NSURL fileURLWithPath:path] ] applicationActivities:nil];
+  UIViewController *v = gWin.rootViewController ? gWin.rootViewController : gVC; while (v.presentedViewController) v = v.presentedViewController;
+  if (a.popoverPresentationController) { a.popoverPresentationController.sourceView = v.view; a.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(v.view.bounds), CGRectGetMidY(v.view.bounds), 1, 1); a.popoverPresentationController.permittedArrowDirections = 0; } /* (an iPad: from the middle) */
+  [v presentViewController:a animated:YES completion:nil]; return 1; } }
 static SBPick *picker;
 void pplat_pick_folder(void) {
   if (!gVC) return; if (!picker) picker = [SBPick new];
