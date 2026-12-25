@@ -82,6 +82,18 @@ def arr(name):
     return 'static const unsigned char SBK_%s[] = { %s0 }, SBK_%s_PAD[32] = { %s };\n#define SBK_%s_LEN %d\n' % (name, ''.join('%d,' % (c ^ pad[i % 32]) for i, c in enumerate(v)), name, ','.join(str(x) for x in pad), name, len(v))
 body = '/* made by tools/build.sh from the private keys file: never commit */\n' + arr('TRAKT_CLIENT_ID') + arr('TMDB_API_KEY') + arr('FANART_API_KEY') + arr('GEMINI_API_KEY') + arr('SUBDL_API_KEY') + arr('SUBSOURCE_API_KEY') + arr('GROQ_API_KEY') + arr('OPENROUTER_API_KEY') # (OUSWISFLIX: the same keys as the TV app's)
 body += '#define SB_GEMINI_BASE "https://generativelanguage.googleapis.com"\n'
+# OUSWISFLIX: the torrent lock's code (TORRENT_PIN, 6 digits), as the TV app's: only its salted PBKDF2-HMAC-SHA256 hash
+# goes in, never the code (core/tpin.c checks against it). No code (or not 6 digits): no lock. The preview's own test
+# code (SB_TPIN_TESTBUILD=1: never the owner's) in a header of its own, only in the preview's build
+tp = kv.get('TORRENT_PIN', '')
+tsalt = hashlib.sha256(b'ouswisflix-torrent-pin-v1').digest()[:16]; titer = 120000
+if tp and not (len(tp) == 6 and tp.isdigit()): print('== warning: TORRENT_PIN is not 6 digits: no torrent lock in this build'); tp = ''
+th = hashlib.pbkdf2_hmac('sha256', tp.encode(), tsalt, titer) if tp else bytes(32)
+body += '#define SB_TPIN_ON %d\n#define SB_TPIN_ITER %du\nstatic const unsigned char SB_TPIN_SALT[16] = { %s }, SB_TPIN_HASH[32] = { %s };\n' % (1 if tp else 0, titer, ','.join(str(x) for x in tsalt), ','.join(str(x) for x in th))
+out3 = os.path.join(os.path.dirname(out), 'sbtpin.h')
+body3 = '#define SB_TPIN_TESTBUILD 1\nstatic const unsigned char SB_TPIN_TEST_HASH[32] = { %s };\n' % ','.join(str(x) for x in hashlib.pbkdf2_hmac('sha256', b'583027', tsalt, titer)) if os.environ.get('SB_TPIN_TESTBUILD') == '1' else '#define SB_TPIN_TESTBUILD 0\n'
+if not os.path.isfile(out3) or open(out3).read() != body3: open(out3, 'w').write(body3)
+print('== torrent lock: %s' % ('on (only its hash built in)' if tp else 'off (no TORRENT_PIN)') + (', the preview\'s own test code built in' if os.environ.get('SB_TPIN_TESTBUILD') == '1' else ''))
 # the crash relay's address (tools/crashrelay): only in a build asked to send (SB_IOS_CRASH=1: CRASH_URL from the keys
 # file; or $SB_CRASH_URL), never by default: no build that sends goes on a device until the owner says so (SHARE 38)
 crash = ''   # OUSWISFLIX: crash and device reports off for good: no relay address in any build

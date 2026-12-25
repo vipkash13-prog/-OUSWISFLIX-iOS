@@ -82,7 +82,7 @@ void app_launch_params(const char *json) {
 int (*app_resume_hook)(const Item *it);
 void (*app_card_menu_hook)(const Item *it);
 void (*app_play_hook)(const Stream *s, const char *type, const char *id, const char *vid, int fromStart);
-void app_play(const Stream *s, const char *type, const char *id, const char *vid, int fromStart) { if (!s->url[0]) { app_open_external(s->ext, s->name); return; } if (btr_under()) btr_handover(); else btr_release(); /* a trailer on: the player's art comes over it, then it goes */ /* one decoder: the background trailer lets go first */ if (app_play_hook) app_play_hook(s, type, id, vid, fromStart); else toast(T("Could not play"), 2000, NULL); }
+void app_play(const Stream *s, const char *type, const char *id, const char *vid, int fromStart) { if (!s->url[0]) { app_open_external(s->ext, s->name); return; } { extern int tpinask_gate(const Stream *, const char *, const char *, const char *, int); if (!player_open() && tpinask_gate(s, type, id, vid, fromStart)) return; } /* (OUSWISFLIX: a torrent with the lock on: its code first, screens/tpinask.c, as the TV) */ if (btr_under()) btr_handover(); else btr_release(); /* a trailer on: the player's art comes over it, then it goes */ /* one decoder: the background trailer lets go first */ if (app_play_hook) app_play_hook(s, type, id, vid, fromStart); else toast(T("Could not play"), 2000, NULL); }
 static char fromStartOnce[160];
 /* "Watch from the beginning": the next play of this title/episode ignores the saved position */
 void app_play_from_start(const Item *it) {

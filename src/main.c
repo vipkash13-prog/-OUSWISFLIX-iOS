@@ -519,6 +519,7 @@ int main(int argc, char **argv) {
       best_choose(ty, vd, strcmp(ty, "series") ? 100 : 45, bf_status, bf_done, NULL); }
 #ifdef SB_PHONE
     if (frame == 4 && getenv("SB_ADDONS")) { char ab[2048]; snprintf(ab, sizeof ab, "%s", getenv("SB_ADDONS")); for (char *sv = NULL, *t = strtok_r(ab, " ", &sv); t; t = strtok_r(NULL, " ", &sv)) sb_addon_install(t, NULL, NULL); } /* OUSWISFLIX, development: these addons installed (the preview without an account) */
+    if (getenv("SB_TPIN_SHOW") && frame == atoi(getenv("SB_TPIN_SHOW"))) { extern int tpinask_gate(const Stream *, const char *, const char *, const char *, int); Stream s; memset(&s, 0, sizeof s); snprintf(s.url, sizeof s.url, "p2p://0123456789abcdef0123456789abcdef01234567"); s.p2p = 1; tpinask_gate(&s, "movie", "tt0000000", "tt0000000", 0); } /* OUSWISFLIX, development: the torrent lock's pad */
     if (getenv("SB_STORY_AT") && frame == atoi(getenv("SB_STORY_AT"))) { extern void detail_dev_story(void); detail_dev_story(); } /* OUSWISFLIX, development: the Story World over the title page */
     if (getenv("SB_STREAMS_AT") && frame == atoi(getenv("SB_STREAMS_AT"))) { extern void detail_dev_sources(void); detail_dev_sources(); } /* OUSWISFLIX, development: the title page's sources' list */
 #endif

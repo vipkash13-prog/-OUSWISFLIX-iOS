@@ -12,7 +12,7 @@ OUT="$ROOT/dist/shots"; rm -rf "$OUT"; mkdir -p "$OUT"
 if [ ! -x "$PRIV/mac/sdl2/bin/sdl2-config" ]; then echo "== SDL2 (mac)"
   cmake -S "$PRIV/mac/SDL2-2.30.12" -B "$PRIV/mac/sdl2-build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PRIV/mac/sdl2" -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF -DCMAKE_OSX_ARCHITECTURES=arm64 >/dev/null
   cmake --build "$PRIV/mac/sdl2-build" >/dev/null && cmake --install "$PRIV/mac/sdl2-build" >/dev/null; fi
-echo "== phone preview (mac)"; KEYS="$PRIV/keys.env" bash "$ROOT/tools/phone/build.sh" mac | tail -2
+echo "== phone preview (mac)"; SB_TPIN_TESTBUILD=1 KEYS="$PRIV/keys.env" bash "$ROOT/tools/phone/build.sh" mac | tail -3   # (the torrent lock: the preview's own test code, never the owner's)
 
 # one run: its pictures at the frames asked (60 a second), its scripted taps and scrolls (layout units: 720 wide)
 shoot() { # name seconds script shots
@@ -47,6 +47,9 @@ shoots() { local name="$1" secs="$2" open="$3" shots="$4"
 # Live TV: no account in the preview: its page to add one
 ( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=393x852 SB_DENSITY=2 SB_INSETS=59,34 SB_ALARM=60 \
     SB_OPEN=xlive SB_OPEN_AT=40 SB_SCRIPT="300:mmove 1 1" SB_SHOTS="70:$OUT/25-live-add.png" ./build/phone-mac/stremioorigin-phone > "$OUT/xlive.log" 2>&1 ) || true
+# the torrent lock's code pad (the preview's own test code: never the owner's), over Home
+( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=393x852 SB_DENSITY=2 SB_INSETS=59,34 SB_ALARM=50 SB_TPIN_TEST=1 \
+    SB_TPIN_SHOW=40 SB_SCRIPT="55:mclick 360 1000,60:mclick 360 1000" SB_SHOTS="52:$OUT/26-tpin.png,70:$OUT/27-tpin-typing.png" ./build/phone-mac/stremioorigin-phone > "$OUT/tpin.log" 2>&1 ) || true
 shoots srcmovie 140 "detail:movie:tt0468569" "105:$OUT/15-film-page.png,200:$OUT/16-film-sources.png,330:$OUT/17-film-sources-later.png"
 shoots srcseries 140 "detail:series:tt0903747" "105:$OUT/18-series-page.png,200:$OUT/19-series-sources.png,330:$OUT/20-series-sources-later.png"
 shootp() { local name="$1" secs="$2" script="$3" shots="$4"

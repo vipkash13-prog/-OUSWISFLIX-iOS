@@ -56,7 +56,7 @@ VLCKIT="$(ls -d "$XCF"/ios-arm64* 2>/dev/null | grep -v simulator | head -1)"   
 export VLCKIT; echo "video engine: $VLCKIT"
 
 # ---- the keys file (never committed): only the optional TMDB / Trakt keys; no CRASH_URL, no account secret -------
-{ for k in TRAKT_CLIENT_ID TMDB_API_KEY FANART_API_KEY GEMINI_API_KEY SUBDL_API_KEY SUBSOURCE_API_KEY GROQ_API_KEY OPENROUTER_API_KEY; do v="${!k:-}"; [ -n "$v" ] && echo "$k=$v"; done; true; } > "$PRIV/keys.env" # (OUSWISFLIX: the TV app's keys, by the same names)
+{ for k in TRAKT_CLIENT_ID TMDB_API_KEY FANART_API_KEY GEMINI_API_KEY SUBDL_API_KEY SUBSOURCE_API_KEY GROQ_API_KEY OPENROUTER_API_KEY TORRENT_PIN; do v="${!k:-}"; [ -n "$v" ] && echo "$k=$v"; done; true; } > "$PRIV/keys.env" # (OUSWISFLIX: the TV app's keys, by the same names)
 
 # ---- the libraries the app cannot start without ----------------------------------------------------------------
 say "libraries: TLS, curl, SDL"
