@@ -98,8 +98,13 @@ static void lib_draw(void) {
   L.v.max = y + L.v.pos - (SB_H - INS_B - BAR_H - ctx_room()) + 30;
   if (!ph_tablet()) { float r = 36, bx = SB_W - PAD - 2 * r, by = INS_T + 20; int pr = ph_pressed(bx, by, 2 * r, 2 * r); /* OUSWISFLIX: Downloads, from My Library (Home's top has the face alone, as Apple's TV app) */
     gfx_circle(bx + r, by + r, r, WHITE_A(pr ? 60 : 30)); icon_draw("ph_down", bx + r - 20, by + r - 20, 40, WHITE_A(240)); if (ph_dl_active()) gfx_circle(bx + 2 * r - 10, by + 10, 7, WHITE_A(250)); hit_act(bx, by, 2 * r, 2 * r, lib_dl_act, 0, 0);
-    { const char *lt = T("Live TV"); float tw = text_width(lt, 26, 700, 0), lw = 24 + 36 + 10 + tw + 28, lx = PAD; int lp = ph_pressed(lx, by, lw, 2 * r); /* (OUSWISFLIX: Live TV, a pill with its name across from Downloads) */
-      gfx_rrect(lx, by, lw, 2 * r, r, WHITE_A(lp ? 60 : 30)); icon_draw("wn_live", lx + 24, by + r - 18, 36, WHITE_A(240)); text_draw(lt, lx + 24 + 36 + 10, by + r - 17, 26, 700, WHITE_A(245), 0, tw + 4, ALIGN_LEFT); hit_act(lx, by, lw, 2 * r, lib_live_act, 0, 0); } }
+    { /* (OUSWISFLIX: Live TV, a pill with its name across from Downloads, clear of the page's name; scrolled, it fades: the name's bar takes the top) */
+      float k = clampf(L.v.pos / 140, 0, 1); k = k * k * (3 - 2 * k);
+      const char *lt = T("Live TV"); int fs = 22; float tw = text_width(lt, fs, 700, 0), ph = 60, lw = 18 + 30 + 8 + tw + 22, lx = PAD, ly = by + r - ph / 2;
+      float room = SB_W / 2 - text_width(T("Library"), (int)(F_H1 + 10), 900, -1.0f) / 2 - 14 - PAD; int words = lw <= room; if (!words) lw = ph; /* (a long name in another language: the sign alone) */
+      if (k < 0.98f) { gfx_opacity_push(1 - k); int lp = ph_pressed(lx, ly, lw, ph); gfx_rrect(lx, ly, lw, ph, ph / 2, WHITE_A(lp ? 60 : 30));
+        icon_draw("wn_live", words ? lx + 18 : lx + (ph - 30) / 2, ly + (ph - 30) / 2, 30, WHITE_A(240)); if (words) text_draw(lt, lx + 18 + 30 + 8, ly + ph / 2 - 15, fs, 700, WHITE_A(245), 0, tw + 4, ALIGN_LEFT);
+        gfx_opacity_pop(); if (k < 0.5f) hit_act(lx, ly, lw, ph, lib_live_act, 0, 0); } } }
 /* the header: the name large in the middle, under it a pill with how many and the order (a tap changes the order);
      scrolled, it gathers into a slim bar of glass with the name alone */
   /* a tablet: the name and the pill scroll away with the posters (under the chips, fading), the order comes onto the
