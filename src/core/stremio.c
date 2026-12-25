@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <ctype.h>
 #include <time.h>
 #include <zlib.h>
 #include <SDL2/SDL.h>
@@ -374,9 +375,14 @@ void sb_fill_item(Item *it, const cJSON *m, const char *type) {
 }
 void itemlist_free(ItemList *l) { if (l) { free(l->items); free(l); } }
 void itemlist_clear(ItemList *l) { if (l) { free(l->items); l->items = NULL; l->n = 0; } } /* a list that lives in its owner */
+/* OUSWISFLIX: one work once in a row: the same id, or the same name of the same kind (an addon that lists a title under
+   two ids, "tt…" and "tmdb:…"); two with years that differ (a remake) are two works */
+static int item_year(const Item *it) { for (const char *p = it->metaLine; *p; p++) if (p[0] >= '1' && p[0] <= '2' && isdigit((unsigned char)p[1]) && isdigit((unsigned char)p[2]) && isdigit((unsigned char)p[3]) && !isdigit((unsigned char)p[4]) && (p == it->metaLine || !isdigit((unsigned char)p[-1]))) return atoi(p); return 0; }
+int sb_item_same(const Item *a, const Item *b) { if (!a->id[0] || !b->id[0]) return 0; if (!strcmp(a->id, b->id)) return 1;
+  if (!a->name[0] || strcasecmp(a->name, b->name) || strcmp(a->type, b->type)) return 0; int ya = item_year(a), yb = item_year(b); return !ya || !yb || ya == yb; }
 static ItemList *list_from_metas(const cJSON *metas, const char *type, int max) {
   ItemList *l = calloc(1, sizeof *l); int n = cJSON_GetArraySize(metas); l->total = n; if (n > max) n = max; l->items = calloc(n ? n : 1, sizeof(Item));
-  const cJSON *m; cJSON_ArrayForEach(m, metas) { if (l->n >= n) break; sb_fill_item(&l->items[l->n], m, type); if (l->items[l->n].id[0]) l->n++; }
+  const cJSON *m; cJSON_ArrayForEach(m, metas) { if (l->n >= n) break; sb_fill_item(&l->items[l->n], m, type); if (!l->items[l->n].id[0]) continue; int dup = 0; for (int j = 0; j < l->n && !dup; j++) dup = sb_item_same(&l->items[j], &l->items[l->n]); if (!dup) l->n++; }
   return l;
 }
 typedef struct { char url[SB_ADDON_REQ + 256], type[16], key[SB_ADDON_REQ + 264]; int n; /* key: "cat:" + the whole address (cut short, every catalog of one addon shared one file) */ void (*cb)(ItemList *, int, void *); void *ud; char *cachedJson; int force; } CatReq; /* force: asked past the addon's cacheMaxAge, the kept copy not shown again */

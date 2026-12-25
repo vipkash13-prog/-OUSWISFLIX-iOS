@@ -83,7 +83,8 @@ static float gx, gw, gTop, gH, rres = 200; /* rres: room kept on the right (a va
 static void tk_link(int a, int b);
 static int tkLinking;
 static void page_act(int p, int b) { (void)b; S.page = p;
-  if (p == P_TRAKT && !tkLinking && scrobble_state() != TRAKT_LINKED && trakt_client_id()[0]) tk_link(0, 0); } /* Trakt not connected: its code comes at once (no Connect step first) */
+  if (p == P_TRAKT && !tkLinking && scrobble_state() != TRAKT_LINKED && trakt_client_id()[0]) tk_link(0, 0);
+  if (p == P_TRAKT && !trakt_client_id()[0]) fprintf(stderr, "[trakt] no TRAKT_CLIENT_ID in this build: the page says so\n"); } /* Trakt not connected: its code comes at once (no Connect step first) */
 static void card(float x, float y, float w, float h) { ph_glass(x, y, w, h, 28, RGBA(16, 14, 22, 92)); } /* glass, as the bar's pills: the page blurred under it, a light rim */
 static float grp_h(float y, float h) { gx = PAD; gw = SB_W - 2 * PAD; gTop = y; gRows = 1; gRow = 0; gH = h; card(gx, y, gw, gH); return y; }
 static float grp(float y, int rows) { gx = PAD; gw = SB_W - 2 * PAD; gTop = y; gRows = rows; gRow = 0; gH = rows * RH;
@@ -556,7 +557,7 @@ static float main_list(float y) {
       int sup = welcome_support_url()[0] != 0, gh = welcome_github_url()[0] != 0; y += head(y, T("Account and system")); grp(y, 4);
       nav_row(y, "pf_lock", TINT_GREY, T("Keys"), NULL, P_KEYS); y += RH; /* (OUSWISFLIX: the Keys page, as the TV's) */
       { char n[16]; snprintf(n, sizeof n, "%d", sb_addon_on_count()); nav_row(y, "st_addon", TINT_PINK, T("Addons"), T1("{n} on", "n", n), P_ADDONS); y += RH; }
-      { int ts = scrobble_state(); nav_row(y, "trakt", RGB(0x64, 0x38, 0xd0), "Trakt", ts == TRAKT_LINKED ? (scrobble_user()[0] ? scrobble_user() : T("Connected")) : NULL, P_TRAKT); y += RH; }
+      { int ts = scrobble_state(); nav_row(y, "trakt", RGB(0x64, 0x38, 0xd0), "Trakt", ts == TRAKT_LINKED ? (scrobble_user()[0] ? scrobble_user() : T("Connected")) : !trakt_client_id()[0] ? T("No Trakt key in this build") : NULL, P_TRAKT); y += RH; }
       { const char *av = update_avail(); nav_row(y, "st_about", av ? TINT_GREEN : TINT_GREY, T("About"), av ? T1("Version {v} is available", "v", av) : T("Version, updates and logs"), P_ABOUT); if (av) gfx_circle(gx + gw - 26 - 32 - 22, y + RH / 2, 8, RGB(0x34, 0xc7, 0x59)); } /* (a newer version out: its green dot, beside the row that installs it) */
       y = grp_end();
       (void)sup; (void)gh; (void)url_act; /* OUSWISFLIX: the source project's support, Ko-fi, GitHub star and Discord rows are not shown */
@@ -621,9 +622,11 @@ static void tk_link(int a, int b) { (void)a; (void)b; tkLinking = 1; scrobble_li
 static void tk_open(int a, int b) { (void)a; (void)b; SDL_SetClipboardText(scrobble_link_code()); if (!pplat_open_url(scrobble_link_url())) toast(scrobble_link_url(), 3000, NULL); }
 static int sbGo; /* (defined with the swipe back below) */
 static void tk_off(int a, int b) { (void)a; (void)b; if (tkLinking) { scrobble_link_cancel(); tkLinking = 0; sbGo = 1; return; } /* (cancelled: back to Settings, as it came) */ scrobble_unlink(); board_invalidate(); toast(T("Trakt is disconnected"), 2000, NULL); }
+static void tk_nokey(int a, int b) { (void)a; (void)b; toast(T("This build has no Trakt key (TRAKT_CLIENT_ID), so Trakt can\xe2\x80\x99t connect yet."), 3600, NULL); }
 static float trakt_page(float y) { int st = scrobble_state();
   if (tkLinking == 2) { int r = scrobble_link_poll(); if (r == 1) { tkLinking = 0; traktrows_forget(); tw_forget(); board_invalidate(); pplat_haptic_k(HK_POP, 1); } /* (connected: Trakt's rows on Home, never another account's kept copy first) */ else if (r < 0) { tkLinking = 0; toast(scrobble_link_error(), 3000, NULL); } }
-  if (!trakt_client_id()[0]) { grp(y, 1); act_row(y, "trakt", RGB(0x64, 0x38, 0xd0), T("Connect Trakt"), NULL, NULL, 0); return grp_end(); }
+  if (!trakt_client_id()[0]) { grp(y, 1); act_row(y, "trakt", RGB(0x64, 0x38, 0xd0), T("Connect Trakt"), T("No Trakt key in this build"), tk_nokey, 0); y = grp_end(); /* OUSWISFLIX: no key in the build: said, never a dead row */
+    text_draw_wrapped(T("This build has no Trakt key (TRAKT_CLIENT_ID), so Trakt can\xe2\x80\x99t connect yet."), PAD + 8, y + 14, SB_W - 2 * PAD - 16, 3, F_SMALL, 500, TXT2, 0, ALIGN_START, 30); return y + 100; }
   if (tkLinking) { /* the code, big, and Trakt's page with it */
     float h = 300; grp_h(y, h); const char *code = tkLinking == 2 ? scrobble_link_code() : "";
     if (code[0]) text_draw(code, SB_W / 2, y + 60, F_H1 + 16, 900, TXT, 4, 0, ALIGN_CENTER); else spinner(SB_W / 2, y + 90, 18);

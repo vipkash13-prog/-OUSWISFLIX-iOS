@@ -20,6 +20,7 @@ typedef struct {
   int newEp; double airAt;       /* Continue Watching: new episodes out since it was watched; Upcoming: when it airs */
   int shape;                     /* the addon's posterShape: 0 poster (2:3), 1 landscape (16:9), 2 square (#116) */
 } Item;
+int sb_item_same(const Item *a, const Item *b); /* OUSWISFLIX: the same work (one id, or one name of one kind and year): shown once in a row */
 typedef struct { Item *items; int n; int total; /* total: the metas in the answer (a page may hold more than kept); -1: the source did not answer */ } ItemList;
 int sb_stream_last(const char *addon, const char *vid, int *status, unsigned *ms); /* OUSWISFLIX: an addon's last answer for this id: 1 when known */
 const char *sb_addon_name_of_url(const char *url, char *out, size_t cap); /* OUSWISFLIX: the addon a catalog comes from */

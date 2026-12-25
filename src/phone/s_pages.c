@@ -98,7 +98,8 @@ static void lib_draw(void) {
   L.v.max = y + L.v.pos - (SB_H - INS_B - BAR_H - ctx_room()) + 30;
   if (!ph_tablet()) { float r = 36, bx = SB_W - PAD - 2 * r, by = INS_T + 20; int pr = ph_pressed(bx, by, 2 * r, 2 * r); /* OUSWISFLIX: Downloads, from My Library (Home's top has the face alone, as Apple's TV app) */
     gfx_circle(bx + r, by + r, r, WHITE_A(pr ? 60 : 30)); icon_draw("ph_down", bx + r - 20, by + r - 20, 40, WHITE_A(240)); if (ph_dl_active()) gfx_circle(bx + 2 * r - 10, by + 10, 7, WHITE_A(250)); hit_act(bx, by, 2 * r, 2 * r, lib_dl_act, 0, 0);
-    { float lx = bx - 2 * r - 16; int lp = ph_pressed(lx, by, 2 * r, 2 * r); gfx_circle(lx + r, by + r, r, WHITE_A(lp ? 60 : 30)); icon_draw("wn_live", lx + r - 20, by + r - 20, 40, WHITE_A(240)); hit_act(lx, by, 2 * r, 2 * r, lib_live_act, 0, 0); } } /* (OUSWISFLIX: Live TV beside it) */
+    { const char *lt = T("Live TV"); float tw = text_width(lt, 26, 700, 0), lw = 24 + 36 + 10 + tw + 28, lx = PAD; int lp = ph_pressed(lx, by, lw, 2 * r); /* (OUSWISFLIX: Live TV, a pill with its name across from Downloads) */
+      gfx_rrect(lx, by, lw, 2 * r, r, WHITE_A(lp ? 60 : 30)); icon_draw("wn_live", lx + 24, by + r - 18, 36, WHITE_A(240)); text_draw(lt, lx + 24 + 36 + 10, by + r - 17, 26, 700, WHITE_A(245), 0, tw + 4, ALIGN_LEFT); hit_act(lx, by, lw, 2 * r, lib_live_act, 0, 0); } }
 /* the header: the name large in the middle, under it a pill with how many and the order (a tap changes the order);
      scrolled, it gathers into a slim bar of glass with the name alone */
   /* a tablet: the name and the pill scroll away with the posters (under the chips, fading), the order comes onto the

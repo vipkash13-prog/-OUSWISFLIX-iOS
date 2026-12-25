@@ -258,5 +258,7 @@
  "Wrong code": "الرقم السري غير صحيح",
  "Too many wrong codes. Try again in {n} s": "غلطت كثير. جرّب بعد {n} ثانية",
  "Enter the torrent code": "اكتب الرقم السري للتورنت",
- "Too many wrong codes. Wait a moment": "غلطت كثير. انتظر شوي"
+ "Too many wrong codes. Wait a moment": "غلطت كثير. انتظر شوي",
+ "This build has no Trakt key (TRAKT_CLIENT_ID), so Trakt can’t connect yet.": "ما فيه مفتاح تراكت (TRAKT_CLIENT_ID) في هذا البناء، فما يقدر يتصل بتراكت للحين.",
+ "No Trakt key in this build": "ما فيه مفتاح تراكت في هذا البناء"
 }

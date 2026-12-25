@@ -1,6 +1,9 @@
 /* OUSWISFLIX: the Story World (storyw.h): the characters' map over a title page, their bonds, the point reached (no
    spoilers past it), and each character's card */
 #include "screens/storyw.h"
+#ifdef SB_PHONE
+#include "phone/phone.h"
+#endif
 #include "core/storyw.h"
 #include "core/app.h"
 #include "core/keys.h"
@@ -284,7 +287,15 @@ static void draw_card(float a) {
     wy += 44;
     if (nw < 0) text_draw("…", tx, wy, 26, 700, WHITE_A(150), 0, tw, al);
     else { float pw = 130, ph = 195, gap = 22; int fit = (int)((tw + gap) / (pw + gap)); if (nw > STORY_MAXW) nw = STORY_MAXW; M.wn = nw; M.wfit = fit; if (M.wsel >= nw) M.wsel = nw - 1;
-      float o = M.wo.v, cx0 = rtl ? tx - tw : tx; gfx_clip_push(cx0 - 16, wy - 16, tw + 32, ph + 70); /* (the row inside the card: what scrolls out is cut at its edges) */
+      float o = M.wo.v, cx0 = rtl ? tx - tw : tx;
+#ifdef SB_PHONE
+      { /* OUSWISFLIX, iPhone: the row moved with the finger, sideways (the remote's focus steps it on a TV) */
+        static Scroll wS; static int wFor = -1; if (wFor != M.cardFor) { wFor = M.cardFor; memset(&wS, 0, sizeof wS); }
+        extern void ph_drag(float, float, float, float, Scroll *, int); extern void scroll_tick(Scroll *);
+        ph_drag(cx0 - 16, wy - 16, tw + 32, ph + 70, &wS, 0); scroll_tick(&wS); wS.max = nw > fit ? (nw - fit) * (pw + gap) : 0;
+        o = wS.pos / (pw + gap); if (o < -0.5f) o = -0.5f; }
+#endif
+      gfx_clip_push(cx0 - 16, wy - 16, tw + 32, ph + 70); /* (the row inside the card: what scrolls out is cut at its edges) */
       int i0 = (int)o - 1, i1 = (int)o + fit + 1; if (i0 < 0) i0 = 0; if (i1 > nw) i1 = nw;
       for (int i = i0; i < i1; i++) { float sl = i - o, wx = rtl ? tx - (sl + 1) * pw - sl * gap : tx + sl * (pw + gap); GLuint t = img_get_shaped(w[i].poster, (int)pw, (int)ph, 10, 1);
         float f = M.wk[i].v, sc = 1 + 0.07f * f; gfx_scale_push(sc, sc, wx + pw / 2, wy + ph / 2);
