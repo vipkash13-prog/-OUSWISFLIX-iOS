@@ -21,10 +21,10 @@ typedef struct { char imdb[24], name[200], poster[200], bg[200], ov[1200], year[
 typedef struct { NetCb cb; void *ud; char kind[8]; int tv, pend, n; Ent e[ASKN]; } Ask;
 typedef struct { Ask *a; int i; } One;
 
-static void fallback(Ask *a) { /* (no key, no answer: Cinemeta's list of the same kind, answered as it answers) */
-  const char *u = !strcmp(a->kind, "movie") ? CINEMETA "/catalog/movie/top.json" : !strcmp(a->kind, "anime") ? CINEMETA "/catalog/series/top/genre=Animation.json" : CINEMETA "/catalog/series/top.json";
-  fprintf(stderr, "[top10] %s: TMDB gave nothing, Cinemeta's list instead\n", a->kind);
-  if (!net_get(u, a->cb, a->ud)) a->cb(0, NULL, 0, a->ud); free(a); }
+static int lastSt; /* (TMDB's last answer to the list, for the log: why a row is not there) */
+static void fallback(Ask *a) { /* OUSWISFLIX (the owner's rule): no key or no answer from TMDB: no row at all; never another list, never an addon's */
+  fprintf(stderr, "[top10] %s: TMDB gave nothing (%s, answer %d): the row stays out\n", a->kind, tmdb_has_key() ? "a key is there" : "no TMDB key", lastSt);
+  a->cb(200, (const unsigned char *)"{\"metas\":[]}", 12, a->ud); free(a); }
 static void finish(Ask *a) {
   cJSON *o = cJSON_CreateObject(), *metas = cJSON_AddArrayToObject(o, "metas"); cJSON_AddNumberToObject(o, "cacheMaxAge", 3 * 3600); int got = 0;
   for (int i = 0; i < a->n && got < TOPN; i++) { Ent *e = &a->e[i]; if (strncmp(e->imdb, "tt", 2)) continue;
@@ -43,7 +43,7 @@ static void on_ids(int st, const unsigned char *b, size_t len, void *ud) {
   if (im) snprintf(e->imdb, sizeof e->imdb, "%s", im); cJSON_Delete(d); e->done = 1;
   if (--a->pend <= 0) finish(a); }
 static void on_list(int st, const unsigned char *b, size_t len, void *ud) {
-  Ask *a = ud; cJSON *d = st == 200 && b ? cJSON_ParseWithLength((const char *)b, len) : NULL; const cJSON *r;
+  Ask *a = ud; lastSt = st; cJSON *d = st == 200 && b ? cJSON_ParseWithLength((const char *)b, len) : NULL; const cJSON *r;
   cJSON_ArrayForEach(r, cJSON_GetObjectItem(d, "results")) { if (a->n >= ASKN) break;
     int id = (int)cJSON_GetNumberValue(cJSON_GetObjectItem(r, "id")); const char *pp = cJSON_GetStringValue(cJSON_GetObjectItem(r, "poster_path"));
     if (id <= 0 || !pp) continue; Ent *e = &a->e[a->n]; memset(e, 0, sizeof *e); e->tid = id;
