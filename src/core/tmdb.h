@@ -14,6 +14,9 @@
 typedef struct { int s, e; const char *name, *overview; } TmdbEp;
 typedef struct {
   const char *name, *overview, *logo, *poster;   /* "" when TMDB has none in the app's language */
+  const char *backdrop;                          /* OUSWISFLIX: TMDB's backdrop (textless first), else Fanart.tv's; "" none */
+  const char *textless; int newEp, newSeason, nfx;  /* (nfx: made by a streaming service whose name its posters carry) */
+    /* OUSWISFLIX: a textless poster (no poster in the language, a logo in it); a new episode this week; a new season on its way */
   const char *genres[8]; int ngenres;             /* TMDB's genre names, in the app's language */
   int light;                                      /* a row's lookup: no episode list (the page asks again) */
   const TmdbEp *eps; int neps;                    /* sorted by season, episode; TMDB's stand-in names left out */
@@ -31,11 +34,14 @@ const char *tmdb_orig_lang(const char *imdbId); /* the title's original language
 int  tmdb_call_any(const char *path, char *url, size_t ucap, char *hdr, size_t hcap); /* the same from any thread */
 int  tmdb_call(const char *path, char *url, size_t ucap, char *hdr, size_t hcap); /* (a path such as "/collection/10?language=fr"): its URL and header; 0 with no key */
 int  tmdb_builtin(void);            /* this build carries the app's own key: nobody needs to add one */
+int  tmdb_own_key(void);            /* the user's own key (added from the phone) is in use, not the app's */
+void tmdb_relookup(void);              /* OUSWISFLIX: ask every title again (the Fanart.tv key changed) */
 void tmdb_key_clear(void);            /* "Remove the TMDB key" */
 /* changes whenever lookups start again (a key added or removed, another language): screens drop what they
    applied */
 unsigned tmdb_generation(void);
 int  tmdb_wanted(const char *id);     /* the UI is not English, there is a key, and it is an IMDb id */
+const char *tmdb_words(const TmdbLoc *L, const char *fallback); /* the overview in the app's language, else fallback (the addon's own, English included) */
 
 /* the title in the app's language: NULL while unknown (then it is asked for), when TMDB has nothing for it
    or when lookups are off. light = 1 for rows (no episodes); 0 for a title page (a series' episodes too). */

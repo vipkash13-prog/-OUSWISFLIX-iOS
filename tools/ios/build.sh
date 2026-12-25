@@ -80,7 +80,8 @@ if os.path.isfile(src):
 def arr(name):
     v = kv.get(name, '').encode(); pad = hashlib.sha256(b'sb:' + name.encode()).digest()
     return 'static const unsigned char SBK_%s[] = { %s0 }, SBK_%s_PAD[32] = { %s };\n#define SBK_%s_LEN %d\n' % (name, ''.join('%d,' % (c ^ pad[i % 32]) for i, c in enumerate(v)), name, ','.join(str(x) for x in pad), name, len(v))
-body = '/* made by tools/build.sh from the private keys file: never commit */\n' + arr('TRAKT_CLIENT_ID') + arr('TMDB_API_KEY')
+body = '/* made by tools/build.sh from the private keys file: never commit */\n' + arr('TRAKT_CLIENT_ID') + arr('TMDB_API_KEY') + arr('FANART_API_KEY') + arr('GEMINI_API_KEY') + arr('SUBDL_API_KEY') + arr('SUBSOURCE_API_KEY') # (OUSWISFLIX: the same keys as the TV app's)
+body += '#define SB_GEMINI_BASE "https://generativelanguage.googleapis.com"\n'
 # the crash relay's address (tools/crashrelay): only in a build asked to send (SB_IOS_CRASH=1: CRASH_URL from the keys
 # file; or $SB_CRASH_URL), never by default: no build that sends goes on a device until the owner says so (SHARE 38)
 crash = ''   # OUSWISFLIX: crash and device reports off for good: no relay address in any build
@@ -88,7 +89,7 @@ if crash and not ((crash.startswith('https://') or crash.startswith('http://127.
 body += '#define SB_CRASH_URL "%s"\n' % crash
 if not os.path.isfile(out) or open(out).read() != body: open(out, 'w').write(body)
 print('== crash reports: %s' % ('ON (this build sends)' if crash else 'off'))
-print('== keys built in: %s' % (', '.join(n for n in ('TRAKT_CLIENT_ID', 'TMDB_API_KEY') if kv.get(n)) or 'none (%s)' % src))
+print('== keys built in: %s' % (', '.join(n for n in ('TRAKT_CLIENT_ID', 'TMDB_API_KEY', 'FANART_API_KEY', 'GEMINI_API_KEY', 'SUBDL_API_KEY', 'SUBSOURCE_API_KEY') if kv.get(n)) or 'none (%s)' % src))
 # the account entries' secret (SBX_G1, SBX_G2...: one per generation): never whole in the binary. A table of 256
 # bytes that look random, and per generation two index rows and a correction row: byte i of the secret is
 # T[A[i]] ^ T[B[i]] ^ C[i] (core/sbx.c). The layout is drawn from the secrets themselves, so the header is the same

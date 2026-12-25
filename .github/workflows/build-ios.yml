@@ -23,6 +23,7 @@ jobs:
       - name: صور الشاشات
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          FANART_API_KEY: ${{ secrets.FANART_API_KEY }}   # (never Gemini's: the pictures never use the owner's Gemini allowance)
         run: |
           set -e
           command -v ninja >/dev/null || brew install ninja >/dev/null
@@ -30,7 +31,7 @@ jobs:
           curl -fsSL --retry 3 -o "$P/src/SDL2.tar.gz" https://github.com/libsdl-org/SDL/releases/download/release-2.30.12/SDL2-2.30.12.tar.gz
           echo "ac356ea55e8b9dd0b2d1fa27da40ef7e238267ccf9324704850d5d47375b48ea  $P/src/SDL2.tar.gz" | shasum -a 256 -c -
           tar -xzf "$P/src/SDL2.tar.gz" -C "$P/mac"
-          { [ -n "$TMDB_API_KEY" ] && echo "TMDB_API_KEY=$TMDB_API_KEY"; true; } > "$P/keys.env"
+          { [ -n "$TMDB_API_KEY" ] && echo "TMDB_API_KEY=$TMDB_API_KEY"; [ -n "$FANART_API_KEY" ] && echo "FANART_API_KEY=$FANART_API_KEY"; true; } > "$P/keys.env"
           bash tools/ouswisflix/shots-ios.sh
           for f in dist/shots/*.log; do tail -c 20000 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
           W="$RUNNER_TEMP/shots"; git worktree add -q --orphan -b ouswisflix-ios-shots "$W"
@@ -79,6 +80,10 @@ jobs:
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          FANART_API_KEY: ${{ secrets.FANART_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUBDL_API_KEY: ${{ secrets.SUBDL_API_KEY }}
+          SUBSOURCE_API_KEY: ${{ secrets.SUBSOURCE_API_KEY }}
           SB_EXTRA_CFLAGS: -DSB_BUILD_NO=${{ github.run_number }}   # (the build's number in Settings > About)
         run: bash tools/ouswisflix/ci-build-ios.sh
 

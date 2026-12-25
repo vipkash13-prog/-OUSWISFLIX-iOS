@@ -9,6 +9,7 @@
 #include <string.h>
 #include "phone/phone.h"
 #include "core/tmdb.h"
+#include "core/mtrans.h"
 #include "core/taste.h"
 #include "core/keys.h"
 #include "core/i18n.h"
@@ -295,6 +296,7 @@ static float ep_draw(int k, float x, float y, float cw, float ch) {
 
     if (D.watched && D.watched[e - D.eps]) { gfx_circle(x + tw - 22, y + 22, 16, ACC); icon_draw("check", x + tw - 32, y + 12, 20, ACC_FG); }
     CwInfo eci; if (lib_cw_info(&D.it, &eci) && !strcmp(eci.vid, e->id) && eci.pct > 0.01f) { gfx_rrect(x + 10, y + th - 12, tw - 20, 5, 2.5f, WHITE_A(80)); gfx_rrect(x + 10, y + th - 12, (tw - 20) * eci.pct, 5, 2.5f, WHITE_A(245)); } /* OUSWISFLIX: red */
+    { const char *t = mtrans_ar(e->name); if (t != e->name) snprintf(e->name, sizeof e->name, "%s", t); t = mtrans_ar(e->ov); if (t != e->ov) snprintf(e->ov, sizeof e->ov, "%s", t); } /* OUSWISFLIX: an episode on screen with no Arabic name or story: machine-translated (kept on the device), as the TV does */
     char nm[300]; snprintf(nm, sizeof nm, "%d. %s", e->ep, e->name[0] ? e->name : T("Episode"));
     nl = text_draw_wrapped(nm, tx, ty, (card ? x + cw : SB_W - PAD) - tx - 70, 2, fb, 700, TXT, 0, ALIGN_START, lh);
     if (e->date[0]) text_draw(e->date, tx, ty + 4 + nl * lh, ft, 500, WHITE_A(120), 0, 0, ALIGN_START);
@@ -451,6 +453,7 @@ static void draw(void) { ph_fly_ready(&D.it); title_loc();
     pv.max = (x - x0) - gap - (SB_W - 2 * PAD); if (pv.max < 0) pv.max = 0; y += h + 28; } /* (OUSWISFLIX: the pills' row, elsewhere) */
     if (best_on()) { const char *hl = T("Plays the best stream. Hold Play to choose one"); float hw = SB_W - 2 * PAD - 36; int nl = text_wrap_count(hl, hw, 2, F_TINY, 600, 0); if (nl < 1) nl = 1; float lh = text_line_height(F_TINY); /* (two lines where a language needs them: never cut) */
       icon_draw("lib_sort", PAD, y - 14, 26, TXT3); text_draw_wrapped(hl, PAD + 36, y - 14 + 13 - lh / 2.0f, hw, 2, F_TINY, 600, TXT3, 0, ALIGN_START, lh); y += 30 + (nl - 1) * lh; } }
+  { const char *t = mtrans_ar(D.it.description); if (t != D.it.description) snprintf(D.it.description, sizeof D.it.description, "%s", t); } /* OUSWISFLIX: no Arabic story from TMDB: machine-translated */
   { static Tween da; static unsigned g; if (g != D.gen) { g = D.gen; tween_set(&da, 0); } tween_to(&da, D.it.description[0] ? 1 : 0, 0.4f, EASE_CSS_EASE); tween_tick(&da, phDt);
     float gk = ph_tk(), dl = 34 * gk, dw = wide ? SB_W * 0.46f : ph_tablet() ? fminf(SB_W - 2 * PAD, 1100 * gk) : SB_W - 2 * PAD; /* (a tablet upright: a readable width, its words grown as its cards) */ int fb = (int)(F_BODY * gk + 0.5f), nb = wide ? (ph_tabw() ? 3 : 2) : !ph_tablet() ? 3 : 4, n = nb; /* (OUSWISFLIX: a phone: three lines, then More) */ /* (a phone sideways: two lines, a tap opens the rest) */ if (D.it.description[0]) { int full = text_wrap_count(D.it.description, dw, 40, fb, 400, 0); gfx_opacity_push(da.v); n = text_draw_wrapped(D.it.description, PAD, y, dw, D.descOpen ? 40 : nb, fb, 400, WHITE_A(210), 0, ALIGN_START, dl); gfx_opacity_pop(); if (full > nb) { hit_act(PAD, y, dw, n * dl, desc_act, 0, 0); if (!D.descOpen && !ph_tablet() && !wide) { gfx_opacity_push(da.v); text_draw(T("More"), PAD, y + n * dl + 2, fb - 2, 800, WHITE_A(240), 0, dw, ALIGN_START); gfx_opacity_pop(); hit_act(PAD, y + n * dl, 200, dl + 6, desc_act, 0, 0); n++; } } if (!D.descOpen && n < nb) n = nb; }
     y += n * dl + 18; } /* (four lines' room from the start: the story fades into it) */

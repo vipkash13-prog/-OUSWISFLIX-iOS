@@ -6,7 +6,7 @@
 #   - the parts that are not needed to start the app (torrent engine, downloader, Dolby Vision, sound converter and seek
 #     previews) are tried one by one: one that fails is left out, said in dist/parts.txt, and the build goes on
 # Usage: tools/ouswisflix/ci-build-ios.sh            Output: dist/OUSWISFLIX.ipa, dist/parts.txt
-# Environment (optional): TMDB_API_KEY, TRAKT_CLIENT_ID (keys built into the app), SB_EXTRA_CFLAGS (the build's number)
+# Environment (optional): TMDB_API_KEY, TRAKT_CLIENT_ID, FANART_API_KEY, GEMINI_API_KEY, SUBDL_API_KEY, SUBSOURCE_API_KEY (keys built into the app), SB_EXTRA_CFLAGS (the build's number)
 # Never here: a crash relay address (crash and device reports are off for good) or the source project's account secret.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -56,7 +56,7 @@ VLCKIT="$(ls -d "$XCF"/ios-arm64* 2>/dev/null | grep -v simulator | head -1)"   
 export VLCKIT; echo "video engine: $VLCKIT"
 
 # ---- the keys file (never committed): only the optional TMDB / Trakt keys; no CRASH_URL, no account secret -------
-{ [ -n "${TRAKT_CLIENT_ID:-}" ] && echo "TRAKT_CLIENT_ID=$TRAKT_CLIENT_ID"; [ -n "${TMDB_API_KEY:-}" ] && echo "TMDB_API_KEY=$TMDB_API_KEY"; true; } > "$PRIV/keys.env"
+{ for k in TRAKT_CLIENT_ID TMDB_API_KEY FANART_API_KEY GEMINI_API_KEY SUBDL_API_KEY SUBSOURCE_API_KEY; do v="${!k:-}"; [ -n "$v" ] && echo "$k=$v"; done; true; } > "$PRIV/keys.env" # (OUSWISFLIX: the TV app's keys, by the same names)
 
 # ---- the libraries the app cannot start without ----------------------------------------------------------------
 say "libraries: TLS, curl, SDL"
