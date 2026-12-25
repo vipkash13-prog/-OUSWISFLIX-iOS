@@ -168,6 +168,7 @@ void  ph_glass(float x, float y, float w, float h, float r, uint32_t tint); /* a
 float row_draw(const char *title, const ItemList *l, int wide, float y, Scroll *s, int rowIdx, HitFn focus, int focusedIdx);
 float row_draw_k(const char *title, const ItemList *l, int wide, float y, Scroll *s, int rowIdx, HitFn focus, int focusedIdx, float *k); /* the same, opening and closing as it fills and empties */
 void  ph_held_at(float x, float y, float w, float h); /* a card being held is here (its menu, on a tablet, opens beside it) */
+void  ph_new_badge(const Item *it, float x, float y, float w, float h); /* OUSWISFLIX: "New" / "New episode" on a poster's foot */
 void  card_at(const Item *it, float x, float y, float w, float h, int wide, int label, unsigned long long key, int pressed);
 int   button(float x, float y, float w, float h, const char *icon, const char *label, int kind, HitFn act, int a, int b); /* kind 0 glass, 1 accent, 2 white, 3 plain */
 float chip(float x, float y, const char *label, int on, HitFn act, int a, int b);

@@ -24,7 +24,7 @@ float ph_live_row(float y, Scroll *s, int rowIdx, HitFn focus, int focusedIdx); 
 
 #include "core/homeslots.h"
 #include "core/store.h"
-#define MAXR 128 /* every catalog its row, as the TV's board (40 left the rest of an account with many addons out) */
+#define MAXR 512 /* (OUSWISFLIX: every catalog, no limit in practice, as the TV's 512) */ /* every catalog its row, as the TV's board (40 left the rest of an account with many addons out) */
 typedef struct { CatalogDef def; ItemList list; int got; Scroll s; int retries; double retryAt; int skipAt, skipAlt, more, paging; double pageAt; int failed, why; double askedAt; char who[80]; } HRow; /* skipAt..pageAt: the catalog's further pages, asked as the row is scrolled near its end (as the TVs') */ /* retryAt: no answer, asked again then (8, 20, 45 s) */
 typedef struct { HRow rows[MAXR]; int n; ItemList cw, up; Scroll cws, ups, v; unsigned lib, gen; int filter, fr, fi; float lastY[MAXR + 2]; int heroRow; Timer1 in; Timer1 sw; int swDir; double loadAt; int waitTold; int ord[MAXR + 4], nord; unsigned ordKey; } Board; /* ord: the rows in the person's order (-2 Continue Watching, -5 Live TV, -4 Upcoming, i a catalog's row), hidden ones out */
 static Board B[2]; /* Home, Discover */
@@ -341,7 +341,7 @@ static float nf_top10(const char *t, const ItemList *l, float y, Scroll *s, int 
     gfx_rrect_v(x, yy + ch * 0.55f, cw, ch * 0.45f, 18, BLACK_A(0), BLACK_A(200)); gfx_ring(x, yy, cw, ch, 18, 1.2f, WHITE_A(26));
     char nb[8]; snprintf(nb, sizeof nb, "%d", i + 1); float nx = gfx_mirrored() ? x + 40 : x + cw - 40; text_draw(nb, nx + 2, yy + 8, 84, 800, BLACK_A(120), -2, 0, ALIGN_CENTER); text_draw(nb, nx, yy + 6, 84, 800, WHITE_A(250), -2, 0, ALIGN_CENTER);
     char g[80]; nf_genre_of(it, g, sizeof g); nf_logo_in(it, x + cw / 2, yy + ch - 54 - 90, cw - 40, 90, 1); if (g[0]) text_draw(g, x + cw / 2, yy + ch - 44, F_SMALL, 600, WHITE_A(220), 0, cw - 20, ALIGN_CENTER);
-    gfx_scale_pop(); hit_add(x, yy, cw, ch, focus, NULL, rowIdx, i); }
+    ph_new_badge(it, x, yy - ch + 70, cw, ch); gfx_scale_pop(); hit_add(x, yy, cw, ch, focus, NULL, rowIdx, i); }
   return top + ch + 40; }
 /* one big card across the page: the first title of a row, its logo and "Film · kind" */
 static float nf_feature(const char *t, const ItemList *l, float y, int rowIdx, const CatalogDef *def) { if (!l || l->n <= 0) return 0; const Item *it = &l->items[0];
@@ -424,8 +424,7 @@ static void draw(void) {
     if (r->failed) { y += row_failed(b, i, y); continue; }
     char t[200]; snprintf(t, sizeof t, "%s", T(r->def.title));
     if (nf) { int isS = !strcmp(r->def.type, "series"), isM = !strcmp(r->def.type, "movie"); /* OUSWISFLIX: Apple's order: Top 10 series, Top 10 films, one big card, Browse by kind, Recently watched, then the rest */
-      if (isS && !nfTopS) { nfTopS = 1; y += nf_top10(T("Top 10 series"), &r->list, y, &r->s, i, &r->def); continue; }
-      if (isM && !nfTopM) { nfTopM = 1; y += nf_top10(T("Top 10 movies"), &r->list, y, &r->s, i, &r->def); continue; }
+      (void)isS; (void)isM; (void)nfTopS; (void)nfTopM; if (!strncmp(r->def.key, "ox_top10", 8)) { y += nf_top10(t, &r->list, y, &r->s, i, &r->def); continue; } /* (the TV's daily Top 10s: series, films, anime) */
       if (!nfFeat) { nfFeat = 1; y += nf_feature(t, &r->list, y, i, &r->def); y += nf_genres(y); y += nf_wide_row(T("Recently watched"), &nfRec, y, &nfRecS, -7, 0); continue; }
       nf_title(t, y, &r->def); y += row_draw("", &r->list, 0, y, &r->s, i, focus, b->fr == i ? b->fi : -1); row_more(b, i); continue; }
     y += row_draw(t, &r->list, 0, y, &r->s, i, focus, b->fr == i ? b->fi : -1); row_more(b, i); }

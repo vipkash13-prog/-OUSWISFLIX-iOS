@@ -2,6 +2,8 @@
    finger, grids, buttons, chips, switches, fields, the waiting ring. */
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
+#include <stdlib.h>
 #include <math.h>
 #include "phone/phone.h"
 #include "core/tmdb.h"
@@ -44,6 +46,13 @@ void ph_leave(const Item *it, int scope, int act) { int f = 0; for (int i = 0; i
 static float leave_k(const Item *it, int scope) { for (int i = 0; i < 8; i++) if (LV[i].id[0] && LV[i].scope == scope && !strcmp(LV[i].id, it->id)) { float k = (float)((app_now() - LV[i].at) / LEAVE_S); k = k < 0 ? 0 : k > 1 ? 1 : k; return k * k * (3 - 2 * k); } return 0; }
 void ph_leave_tick(void) { extern void ph_leave_done(const Item *it, int act); for (int i = 0; i < 8; i++) if (LV[i].id[0] && LV[i].act && app_now() - LV[i].at >= LEAVE_S) { int a = LV[i].act; LV[i].act = 0; ph_leave_done(&LV[i].it, a); }
   for (int i = 0; i < 8; i++) if (LV[i].id[0] && app_now() - LV[i].at > 1.5) LV[i].id[0] = 0; } /* (kept a moment after: the list rebuilt without it, no jump back) */
+/* OUSWISFLIX: the TV's "New" mark on a poster: "New episode" for a series with an episode out since it was watched,
+   "New" for a title first out this year; a small white pill on its foot, as Apple's */
+static int ox_item_year(const Item *it) { for (const char *p = it->metaLine; *p; p++) if (p[0] >= '1' && p[0] <= '2' && p[1] >= '0' && p[1] <= '9' && p[2] >= '0' && p[2] <= '9' && p[3] >= '0' && p[3] <= '9') { int y = atoi(p); if (y >= 1890 && y <= 2100) return y; } return 0; }
+void ph_new_badge(const Item *it, float x, float y, float w, float h) { static int yr; if (!yr) { time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); yr = tm.tm_year + 1900; }
+  const char *lb = it->newEp > 0 ? T("New episode") : (!it->cw && ox_item_year(it) >= yr) ? T("New") : NULL; if (!lb) return;
+  int px = w < 200 ? 18 : 20; float tw = text_width(lb, px, 800, 0), bh = text_line_height(px) + 10, bw = tw + 26, bx = x + (w - bw) / 2, by = y + h - bh - 12;
+  gfx_rrect(bx, by, bw, bh, bh / 2, WHITE_A(240)); text_draw(lb, bx + bw / 2, by + 5, px, 800, RGB(14, 12, 20), 0, 0, ALIGN_CENTER); }
 void card_at(const Item *it, float x, float y, float w, float h, int wide, int label, unsigned long long key, int pressed) {
   if (x > SB_W || x + w < 0 || y > SB_H || y + h < 0) return;
   int coll = !strcmp(it->type, "collection"); float hold = pressed && !coll ? app_hold_progress() : 0, r = wide ? 12 : 14; if (!pressed && press_k(x, y, w, h) > 0.2f) pressed = 1; /* (a collection: no hold's glow, it has no menu) */
@@ -54,7 +63,7 @@ void card_at(const Item *it, float x, float y, float w, float h, int wide, int l
   { const Item *ci = it; static Item cp; /* OUSWISFLIX: the title in the app's language when TMDB has it: its name, and its own poster (with its words) */
     if (tmdb_wanted(it->id)) { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); if (L && ((L->name && *L->name) || (!wide && L->poster && *L->poster))) { cp = *it;
         if (L->name && *L->name) snprintf(cp.name, sizeof cp.name, "%s", L->name); if (!wide && L->poster && *L->poster) snprintf(cp.poster, sizeof cp.poster, "%s", L->poster); ci = &cp; } }
-    card_draw_wh(ci, x, y, w, h, wide, label, 1); }
+    card_draw_wh(ci, x, y, w, h, wide, label, 1); if (!wide) ph_new_badge(it, x, y, w, h); }
   lift_end(key, x, y, w, h, r);
   if (hv > 0.002f) { gfx_rrect_v(x, y, w, h, r, WHITE_A((int)(34 * hv)), WHITE_A((int)(6 * hv))); gfx_scale_pop(); }
   if (hold > 0) hold_trace_draw(x, y, w, h, r, hold);

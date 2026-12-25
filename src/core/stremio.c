@@ -2,6 +2,7 @@
 #include <pthread.h>
 #include "core/notify.h"
 #include "core/stremio.h"
+#include "core/tmdbtop.h"
 #include "core/scrobble.h"
 #include "core/traktrows.h"
 #include "core/traktwatch.h"
@@ -254,8 +255,11 @@ static int board_defs(CatalogDef *out, int max, int from) {
 }
 /* Home: every installed catalog, in the addons' order (it showed the first 8 and dropped the rest) */
 int sb_home_defs(CatalogDef *out, int max) {
-  int n = board_defs(out, max, 0);
-  if (!n) {
+  int n = 0; /* OUSWISFLIX: the TV's daily Top 10 rows first (TMDB's lists of the day; Cinemeta's when there is no key), every installed catalog after them */
+  { static const char *const TT[3][3] = { { "Top 10 Series Today", "series", "tv" }, { "Top 10 Movies Today", "movie", "movie" }, { "Top 10 Anime Today", "series", "anime" } }, *const TK[3] = { "ox_top10_tv", "ox_top10", "ox_top10_anime" };
+    for (int i = 0; i < 3 && n < max; i++) { char tp[64]; tmdbtop_path(TT[i][2], tp, sizeof tp); def_set(&out[n++], TT[i][0], TT[i][1], tp, NULL, 0, TK[i]); } }
+  int top = n; n += board_defs(out + n, max - n, 0);
+  if (n == top) { /* (no catalog installed: Cinemeta's, as before) */
     const char *defs[4][4] = { { "Popular · Movies", "movie", CINEMETA "/catalog/movie/top", "cin_m_top" }, { "Popular · Series", "series", CINEMETA "/catalog/series/top", "cin_s_top" },
       { "Top Rated · Movies", "movie", CINEMETA "/catalog/movie/imdbRating", "cin_m_ir" }, { "Top Rated · Series", "series", CINEMETA "/catalog/series/imdbRating", "cin_s_ir" } };
     for (int i = 0; i < 4 && n < max; i++) def_set(&out[n++], defs[i][0], defs[i][1], defs[i][2], NULL, 1, defs[i][3]);
@@ -461,7 +465,7 @@ static void on_cat_job(int st, const unsigned char *b, size_t n, void *ud) { (vo
 static void on_cat_cached(int st, const unsigned char *b, size_t n, void *ud) { (void)st; (void)b; (void)n; CatJob *k = ud; CatReq *r = k->r;
   if (k->l) r->cb(k->l, 1, r->ud);
   if (k->age) { free(r->cachedJson); free(r); free(k); return; } /* (younger than the addon's cacheMaxAge: no request) */
-  free(k); big_asked(r->url, 1); if (traktrows_is(r->url)) traktrows_fetch(r->url, on_catalog, r); else net_get(r->url, on_catalog, r); }
+  free(k); big_asked(r->url, 1); if (traktrows_is(r->url)) traktrows_fetch(r->url, on_catalog, r); else if (tmdbtop_is(r->url)) tmdbtop_fetch(r->url, on_catalog, r); else net_get(r->url, on_catalog, r); }
 static void *cat_cached_run(void *a) { plat_thread_background(5); CatJob *k = a; CatReq *r = k->r;
   size_t cl; unsigned char *t = cache_read(r->key, 0, &cl);
   if (t) { cJSON *c = cJSON_Parse((const char *)t); if (cJSON_IsArray(c) && cJSON_GetArraySize(c)) { r->cachedJson = (char *)t; if (!r->force) k->l = list_from_metas(c, r->type, r->n); } else free(t); cJSON_Delete(c); }
@@ -476,6 +480,7 @@ void sb_catalog_url(const char *url, const char *type, int n, void (*cb)(ItemLis
   /* the addon's own cacheMaxAge: a copy younger than that is the answer (no request) */
   if (r->cachedJson) { char hk[620], cp[1200]; snprintf(hk, sizeof hk, "cah:%s", url); size_t hl; unsigned char *h = cache_read(hk, 0, &hl); long age = h ? atol((const char *)h) : 0; free(h);
     if (age > 0 && cache_file(r->key, age, cp, sizeof cp)) { free(r->cachedJson); free(r); return; } }
+  if (tmdbtop_is(url)) { tmdbtop_fetch(url, on_catalog, r); return; } /* (OUSWISFLIX: the daily Top 10 rows, from TMDB's lists of the day, as the TV's) */
   if (traktrows_is(url)) { traktrows_fetch(url, on_catalog, r); return; } /* (Trakt's rows: asked of Trakt with the account's token, answered as an addon would) */
   net_get_timeout(url, 60000, on_catalog, r); /* (an addon that makes its lists on demand, AIOMetadata from TMDB, took more than the 20 s of other calls: the row stayed hidden) */
 }
