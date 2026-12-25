@@ -17,6 +17,11 @@
 #include <string.h>
 #include <math.h>
 
+#ifdef SB_PHONE
+#define SB_PHONE_ONLY 1
+#else
+#define SB_PHONE_ONLY 0
+#endif
 #define CX 960.0f
 #define CY 610.0f
 #ifdef SB_PHONE
@@ -50,7 +55,7 @@ static void relayout(void) {
 #ifdef SB_PHONE
   /* OUSWISFLIX, iPhone: the TV's map stood upright (its wide rings turned a quarter, to the phone's tall page) and fitted
      between the title and the legend */
-  { float pcy = (PK_Y + 120 + SB_H - 230) / 2; for (int i = 0; i < M.nv; i++) { float dx = M.x[i] - CX, dy = M.y[i] - CY; M.x[i] = SB_W / 2 + dy * 0.80f; M.y[i] = pcy + dx * 0.56f; M.d[i] *= 0.74f; } }
+  { float pcy = (PK_Y + 150 + SB_H - 230) / 2; for (int i = 0; i < M.nv; i++) { float dx = M.x[i] - CX, dy = M.y[i] - CY; M.x[i] = SB_W / 2 + dy * 0.80f; M.y[i] = pcy + dx * 0.50f; M.d[i] *= 0.74f; } }
 #endif
   M.sel = keep < n && M.slot[keep] >= 0 ? M.slot[keep] : 0; }
 static void close_card(void) { if (!M.card) return; M.card = 0; tween_to(&M.ca, 0, 0.16f, EASE_CSS_EASE); }
@@ -239,12 +244,14 @@ static void draw_card(float a) {
 #endif
   { char big[320]; snprintf(big, sizeof big, "%s", c->img); char *w = strstr(big, "/w185/"); if (w) memcpy(w, "/h632/", 6); GLuint t = big[0] ? img_get_shaped(big, (int)PW, (int)PH, 18, 1) : 0;
     gfx_rrect(px, py, PW, PH, 18, RGB(48, 48, 48)); if (t) gfx_image(t, px, py, PW, PH, 0, WHITE_A(255), 0, 0, 1, 1); else icon_draw("wn_people", px + PW / 2 - 60, py + PH / 2 - 60, 120, WHITE_A(90)); }
+#ifndef SB_PHONE
   /* its bonds seen so far, under the photo */
   { const StoryLink *L; int nl = storyw_links(&L), shown = 0; float by = py + PH + 22; float bx = rtl ? px + PW : px;
     for (int i = 0; i < nl && shown < 6; i++) { if (!link_shown(&L[i]) || !(L[i].a == M.cardFor || L[i].b == M.cardFor)) continue; StoryChar *o = storyw_char(L[i].a == M.cardFor ? L[i].b : L[i].a); if (!o) continue;
       const char *on = nm(o, 0); if (!*on) continue; char line[400]; if (L[i].label[0]) snprintf(line, sizeof line, "%s · %s", on, L[i].label); else snprintf(line, sizeof line, "%s", on);
       float cx = rtl ? bx - 9 : bx + 9; gfx_circle(cx, by + 14, 7, KCOL[L[i].kind]); text_draw(line, rtl ? bx - 26 : bx + 26, by, 21, 600, WHITE_A(215), 0, PW - 26, al); by += 40; shown++; }
     if (!shown && storyw_rel() == SWA_DONE) text_draw(T("No bonds shown yet at this point"), rtl ? bx : bx, by, 20, 500, WHITE_A(140), 0, PW, al); }
+#endif
 #ifdef SB_PHONE
   float tw = W - 32 - PW - 28 - 32, tx = rtl ? px - 28 : px + PW + 28, y = y0 + 36;
 #else
@@ -255,12 +262,25 @@ static void draw_card(float a) {
   if (*n2) { text_draw(T1("Played by {name}", "name", n2), tx, y, 28, 600, WHITE_A(190), 0, tw, al); y += text_line_height(28) + 6; }
   if (c->eps > 0) { char nb[16]; snprintf(nb, sizeof nb, "%d", c->eps); text_draw(T1("In {n} episodes", "n", nb), tx, y, 24, 500, WHITE_A(150), 0, tw, al); y += text_line_height(24) + 6; }
   y += 18;
+#ifdef SB_PHONE
+  /* OUSWISFLIX, iPhone: under the photo, the card's whole width: the introduction, then its bonds, then the actor's works */
+  if (y < py + PH + 24) y = py + PH + 24; tx = rtl ? x0 + W - 32 : x0 + 32; tw = W - 64;
+#endif
   if (ar()) { if (c->bio[0]) { int l = text_draw_wrapped(c->bio, tx, y, tw, 6, 28, 500, WHITE_A(230), 0, al, 44); y += (l > 0 ? l : 1) * 44 + 8; text_draw(T("Introduction written by machine, with nothing that comes later"), tx, y, 19, 500, WHITE_A(120), 0, tw, al); y += 34; }
     else if (storyw_ai() == SWA_WAIT) { text_draw(T("Writing the introduction…"), tx, y, 24, 500, WHITE_A(150), 0, tw, al); y += 40; } }
+#ifdef SB_PHONE
+  { const StoryLink *L; int nl = storyw_links(&L), shown = 0; float by = y + 6, bx = tx; /* (its bonds: under the introduction) */
+    for (int i = 0; i < nl && shown < 4; i++) { if (!link_shown(&L[i]) || !(L[i].a == M.cardFor || L[i].b == M.cardFor)) continue; StoryChar *o = storyw_char(L[i].a == M.cardFor ? L[i].b : L[i].a); if (!o) continue;
+      const char *on = nm(o, 0); if (!*on) continue; char line[400]; if (L[i].label[0]) snprintf(line, sizeof line, "%s · %s", on, L[i].label); else snprintf(line, sizeof line, "%s", on);
+      gfx_circle(rtl ? bx - 9 : bx + 9, by + 14, 7, KCOL[L[i].kind]); text_draw(line, rtl ? bx - 26 : bx + 26, by, 21, 600, WHITE_A(215), 0, tw - 26, al); by += 40; shown++; }
+    y = by + 6; }
+#endif
   float wy = y0 + H - 40 - 195 - 32 - 40; if (wy < y + 20) wy = y + 20;
   const StoryWork *w = NULL; int nw = storyw_works(c->tid, &w); M.wn = 0;
   if (nw != 0) { text_draw(T("The actor's other works"), tx, wy, 26, 700, WHITE_A(230), 0, tw, al);
+#ifndef SB_PHONE
     if (nw > 0) { char nb[16]; snprintf(nb, sizeof nb, "%d", nw); float hw = text_width(T("The actor's other works"), 26, 700, 0); text_draw(T1("{n} works by the actor", "n", nb), rtl ? tx - hw - 14 : tx + hw + 14, wy + 5, 20, 500, WHITE_A(140), 0, 300, al); } /* (how many: all of them, in a row that scrolls) */
+#endif
     wy += 44;
     if (nw < 0) text_draw("…", tx, wy, 26, 700, WHITE_A(150), 0, tw, al);
     else { float pw = 130, ph = 195, gap = 22; int fit = (int)((tw + gap) / (pw + gap)); if (nw > STORY_MAXW) nw = STORY_MAXW; M.wn = nw; M.wfit = fit; if (M.wsel >= nw) M.wsel = nw - 1;
@@ -277,7 +297,7 @@ static void draw_card(float a) {
       /* more past either end: a chevron there (the reading start's side: the ones before) */
       if (o > 0.05f) icon_draw(rtl ? "p_chev_r" : "p_chev_l", rtl ? tx + 6 : tx - 38, wy + ph / 2 - 16, 32, WHITE_A(200));
       if (o + fit < nw - 0.05f) icon_draw(rtl ? "p_chev_l" : "p_chev_r", rtl ? tx - tw - 38 : tx + tw + 6, wy + ph / 2 - 16, 32, WHITE_A(200));
-      if (M.cz == 0 && nw > 0) text_draw(T("Down to choose one of the works"), rtl ? tx - tw : tx + tw, wy - 44 + 4, 19, 500, WHITE_A(120), 0, tw / 2, rtl ? ALIGN_LEFT : ALIGN_RIGHT); /* (at the row's other end, across from its heading) */ } }
+      if (M.cz == 0 && nw > 0 && !SB_PHONE_ONLY) text_draw(T("Down to choose one of the works"), rtl ? tx - tw : tx + tw, wy - 44 + 4, 19, 500, WHITE_A(120), 0, tw / 2, rtl ? ALIGN_LEFT : ALIGN_RIGHT); /* (at the row's other end, across from its heading) */ } }
   gfx_opacity_pop(); }
 static void draw(void) {
   float a = M.a.v; if (a <= 0.003f) return; gfx_opacity_push(a); hit_shield(0, 0, SB_W, SB_H);
