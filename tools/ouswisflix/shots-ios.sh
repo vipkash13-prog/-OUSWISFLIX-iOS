@@ -34,8 +34,8 @@ shoot splash 60 "300:mmove 1 1" "6:$OUT/0-splash.png,24:$OUT/0-splash-2.png,75:$
 # public stream addons installed (the preview has no account): their list as it stands after about a minute
 ADDONS="https://torrentio.strem.fun/manifest.json https://thepiratebay-plus.strem.fun/manifest.json https://mediafusion.elfhosted.com/manifest.json"
 # the Keys page, and a key being added (its field and buttons)
-shootk() { ( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=393x852 SB_DENSITY=2 SB_INSETS=59,34 SB_ALARM=60 \
-      SB_OPEN=keys SB_OPEN_AT=40 SB_SCRIPT="70:mclick 360 640" SB_SHOTS="60:$OUT/21-keys.png,85:$OUT/22-keys-add.png" ./build/phone-mac/stremioorigin-phone > "$OUT/keys.log" 2>&1 ) || true; }
+shootk() { ( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=393x852 SB_DENSITY=2 SB_INSETS=59,34 SB_ALARM=80 \
+      SB_OPEN=keys SB_OPEN_AT=40 SB_SCRIPT="90:mclick 300 652" SB_SHOTS="80:$OUT/21-keys.png,110:$OUT/22-keys-add.png" ./build/phone-mac/stremioorigin-phone > "$OUT/keys.log" 2>&1 ) || true; }
 shootk
 shoots() { local name="$1" secs="$2" open="$3" shots="$4"
   ( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=393x852 SB_DENSITY=2 SB_INSETS=59,34 SB_ALARM="$secs" \

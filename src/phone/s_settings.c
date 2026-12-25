@@ -596,7 +596,7 @@ static float keys_page(float y) {
   text_draw_wrapped(T("Your own keys go before the app\xe2\x80\x99s. Each key is checked with its service before it is kept, and stays on this phone only."), PAD + 12, y, SB_W - 2 * PAD - 24, 4, F_SMALL, 500, TXT3, 0, ALIGN_START, 32); y += 120;
   for (int i = 0; i < NKEYS; i++) { const KeyDef *d = &KEYDEFS[i]; int own = d->own(), has = d->has(), ed = KS.which == i;
     y += head(y, d->name); grp(y, 2 + (own ? 1 : 0));
-    rowSubOk = 1; row_base(y, NULL, 0, T(d->what), own ? T("Your key is in use") : has ? T("The app\xe2\x80\x99s key is in use") : T("No key yet"), RH); y += RH;
+    rres = 60; rowSubOk = 1; row_base(y, NULL, 0, T(d->what), /* (rres: no value on its right: the whole width for its words) */ own ? T("Your key is in use") : has ? T("The app\xe2\x80\x99s key is in use") : T("No key yet"), RH); y += RH;
     rowSubOk = 1; act_row(y, NULL, 0, own ? T("Change your key") : T("Add your key"), T1("Free from {site}", "site", d->where), key_edit, i); y += RH;
     if (own) { act_row(y, NULL, 0, T("Remove your key"), NULL, key_remove, i); y += RH; }
     y = grp_end();
