@@ -82,6 +82,7 @@ static void lib_focus(int a, int i) { (void)a; L.fi = i; if (i >= 0 && i < L.sho
 static void lib_enter(const void *p) { (void)p; bg_clear(); extern int app_entered_by_swipe; if (!app_entered_by_swipe || !L.all || L.lib != lib_version()) lib_build(); L.sw.on = 0; } /* (swiped to: already built and on screen as it is) */
 static void lib_tick(float dt) { timer_tick(&L.sw, dt); if (L.lib != lib_version()) lib_build(); else if (L.all) lib_colls(); }
 static void lib_dl_act(int a, int b) { (void)a; (void)b; extern void ph_go_downloads(void); ph_go_downloads(); }
+static void lib_live_act(int a, int b) { (void)a; (void)b; extern void xlive_open(void); xlive_open(); } /* OUSWISFLIX: Live TV (the user's Xtream account) */
 static void lib_draw(void) {
   if (!L.all || L.lib != lib_version()) lib_build(); /* (drawn before it is entered: a page swiped in shows its titles, not an empty grid that fills on landing) */
   ph_drag(0, 0, SB_W, SB_H - INS_B - BAR_H, &L.v, 1); scroll_tick(&L.v);
@@ -96,7 +97,8 @@ static void lib_draw(void) {
   gfx_offset_pop(); gfx_opacity_pop();
   L.v.max = y + L.v.pos - (SB_H - INS_B - BAR_H - ctx_room()) + 30;
   if (!ph_tablet()) { float r = 36, bx = SB_W - PAD - 2 * r, by = INS_T + 20; int pr = ph_pressed(bx, by, 2 * r, 2 * r); /* OUSWISFLIX: Downloads, from My Library (Home's top has the face alone, as Apple's TV app) */
-    gfx_circle(bx + r, by + r, r, WHITE_A(pr ? 60 : 30)); icon_draw("ph_down", bx + r - 20, by + r - 20, 40, WHITE_A(240)); if (ph_dl_active()) gfx_circle(bx + 2 * r - 10, by + 10, 7, WHITE_A(250)); hit_act(bx, by, 2 * r, 2 * r, lib_dl_act, 0, 0); }
+    gfx_circle(bx + r, by + r, r, WHITE_A(pr ? 60 : 30)); icon_draw("ph_down", bx + r - 20, by + r - 20, 40, WHITE_A(240)); if (ph_dl_active()) gfx_circle(bx + 2 * r - 10, by + 10, 7, WHITE_A(250)); hit_act(bx, by, 2 * r, 2 * r, lib_dl_act, 0, 0);
+    { float lx = bx - 2 * r - 16; int lp = ph_pressed(lx, by, 2 * r, 2 * r); gfx_circle(lx + r, by + r, r, WHITE_A(lp ? 60 : 30)); icon_draw("wn_live", lx + r - 20, by + r - 20, 40, WHITE_A(240)); hit_act(lx, by, 2 * r, 2 * r, lib_live_act, 0, 0); } } /* (OUSWISFLIX: Live TV beside it) */
 /* the header: the name large in the middle, under it a pill with how many and the order (a tap changes the order);
      scrolled, it gathers into a slim bar of glass with the name alone */
   /* a tablet: the name and the pill scroll away with the posters (under the chips, fading), the order comes onto the

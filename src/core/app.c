@@ -1,4 +1,5 @@
 #include "core/app.h"
+#include "core/xtream.h"
 #include "core/away.h"
 #include "core/traktwatch.h"
 #include "core/taste.h"
@@ -1247,7 +1248,7 @@ void app_init(void) {
 #ifndef SB_PHONE
   castlink_start(); /* (a TV: phones find it and drive it; a phone is never one) */
 #endif
-  whos_init();
+  whos_init(); xt_init(); /* OUSWISFLIX: the Live TV account in use (nothing read from it as the app opens), as the TV's */
   if (app_launch_cast) btr_cast_hold(20); /* opened by a phone to play something: no trailer before its play */ appUp = 1;
 }
 static void amb_bake(void);
@@ -1443,6 +1444,7 @@ static void page_draw(void) {
   { extern int pstudio_covers(void); if (pstudio_covers() && app_overlay->draw) { app_overlay->draw(); return; } } /* the Player studio's still hides all of it */
   if (whos_covers() && app_overlay && app_overlay->draw) { app_overlay->draw(); return; } /* Who's watching's own page hides all of it */ /* the support card's frosted picture hides all of it */
   { extern int storyw_covers(void); if (storyw_covers() && app_overlay && app_overlay->draw) { app_overlay->draw(); return; } } /* OUSWISFLIX: the Story World's map, fully in, hides all of it (as the TV's) */
+  { extern int xlive_covers(void); if (xlive_covers() && app_overlay && app_overlay->draw) { app_overlay->draw(); return; } } /* OUSWISFLIX: Live TV's page, fully in, hides all of it */
   if (app_overlay && app_overlay->draw && hub_covers_page()) { /* All channels covers it all: only it, and what closes over it */
     for (int k = 0; k < nseenOv; k++) if (seenOv[k] != app_overlay && seenOv[k]->draw && !(ovOpener[k] == app_overlay)) seenOv[k]->draw();
     app_overlay->draw();

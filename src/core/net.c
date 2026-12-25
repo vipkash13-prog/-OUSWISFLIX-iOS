@@ -1,3 +1,4 @@
+#include "core/xtream.h"
 #include <ctype.h>
 #include "platform/plat.h"
 #include "core/net.h"
@@ -302,9 +303,11 @@ static void push_req(Req *r) { /* under mu */
 }
 /* one that is waited on as the user types (search suggestions): ahead of everything queued */
 unsigned net_get_first(const char *url, NetCb cb, void *ud) {
+  if (xt_addon_is(url)) return xt_addon_get(url, cb, ud); /* OUSWISFLIX: the Live TV account's own addon */
   Req *r = calloc(1, sizeof *r); r->url = strdup(url); r->cb = cb; r->ud = ud;
   pthread_mutex_lock(&mu); r->id = nextId++; r->next = queue; queue = r; if (!queueTail) queueTail = r; npending++; pthread_cond_signal(&cv); pthread_mutex_unlock(&mu); return r->id; }
 static unsigned enqueue_x(const char *url, const char *hdr, const char *post, const char *ctype, long timeoutMs, int size, NetCb cb, void *ud) {
+  if (url && xt_addon_is(url)) return post || size ? 0 : xt_addon_get(url, cb, ud); /* OUSWISFLIX: the Live TV account's own addon, answered in the app (never on the network), as the TV's */
   Req *r = calloc(1, sizeof *r); r->url = strdup(url); r->hdr = hdr ? strdup(hdr) : NULL; r->post = post ? strdup(post) : NULL; r->ctype = ctype ? strdup(ctype) : NULL; r->cb = cb; r->ud = ud; r->timeoutMs = timeoutMs; r->size = size;
   pthread_mutex_lock(&mu);
   r->id = nextId++; push_req(r); npending++;
@@ -315,7 +318,7 @@ static unsigned enqueue_c(const char *url, const char *hdr, const char *post, co
 static unsigned enqueue_t(const char *url, const char *hdr, const char *post, long timeoutMs, NetCb cb, void *ud) { return enqueue_x(url, hdr, post, NULL, timeoutMs, 0, cb, ud); }
 static unsigned enqueue(const char *url, const char *hdr, const char *post, NetCb cb, void *ud) { return enqueue_t(url, hdr, post, 0, cb, ud); }
 unsigned net_get_timeout(const char *url, int timeoutMs, NetCb cb, void *ud) { return enqueue_t(url, NULL, NULL, timeoutMs, cb, ud); }
-unsigned net_get_stream(const char *url, int timeoutMs, NetCb cb, void *ud) { Req *r = calloc(1, sizeof *r); r->url = strdup(url); r->cb = cb; r->ud = ud; r->timeoutMs = timeoutMs; r->stream = 1;
+unsigned net_get_stream(const char *url, int timeoutMs, NetCb cb, void *ud) { if (xt_addon_is(url)) return xt_addon_get(url, cb, ud); /* (OUSWISFLIX: the Live TV addon's streams, answered in the app) */ Req *r = calloc(1, sizeof *r); r->url = strdup(url); r->cb = cb; r->ud = ud; r->timeoutMs = timeoutMs; r->stream = 1;
   pthread_mutex_lock(&mu); r->id = nextId++; push_req(r); npending++; pthread_mutex_unlock(&mu); return r->id; }
 unsigned net_get(const char *url, NetCb cb, void *ud) { return enqueue(url, NULL, NULL, cb, ud); }
 unsigned net_get_hdr(const char *url, const char *hdr, NetCb cb, void *ud) { return enqueue(url, hdr, NULL, cb, ud); }
@@ -333,6 +336,7 @@ unsigned net_send(const char *method, const char *url, const char *headers, cons
   return r->id;
 }
 void net_cancel(unsigned id) {
+  if (id & 0x80000000u) { xt_cancel(id); return; } /* (OUSWISFLIX: one of the Live TV addon's answers) */
   pthread_mutex_lock(&mu);
   for (Req *r = queue; r; r = r->next) if (r->id == id) r->cancelled = 1;
   for (Req *r = slowQ; r; r = r->next) if (r->id == id) r->cancelled = 1;
@@ -367,6 +371,7 @@ cJSON *net_json(const unsigned char *body) {
   return body ? cJSON_Parse((const char *)body) : NULL;
 }
 void net_pump(void) {
+  xt_tick(); /* OUSWISFLIX: the Live TV addon's answers, with the network's */
   pthread_mutex_lock(&mu); Req *list = finished; finished = NULL; pthread_mutex_unlock(&mu);
   /* finished is LIFO; deliver in completion order */
   Req *rev = NULL; while (list) { Req *n = list->next; list->next = rev; rev = list; list = n; }
