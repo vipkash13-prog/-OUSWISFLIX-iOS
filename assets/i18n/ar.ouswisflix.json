@@ -254,5 +254,9 @@
  "Bahrain": "البحرين",
  "{n} channels have a schedule, read less than an hour ago": "{n} قناة لها جدول، قُرئ قبل أقل من ساعة",
  "Recently added series": "مسلسلات أضيفت حديثاً",
- "Live TV films": "أفلام البث المباشر"
+ "Live TV films": "أفلام البث المباشر",
+ "Wrong code": "الرقم السري غير صحيح",
+ "Too many wrong codes. Try again in {n} s": "غلطت كثير. جرّب بعد {n} ثانية",
+ "Enter the torrent code": "اكتب الرقم السري للتورنت",
+ "Too many wrong codes. Wait a moment": "غلطت كثير. انتظر شوي"
 }
