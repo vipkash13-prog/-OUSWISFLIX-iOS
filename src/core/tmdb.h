@@ -66,4 +66,5 @@ void tmdb_apply_meta(cJSON *meta, const TmdbLoc *L);
    0 when there is no key. path: "/movie/123/release_dates" */
 #include "core/net.h"
 unsigned tmdb_request(const char *path, NetCb cb, void *ud);
+int  tmdb_key_try(const char *raw); /* OUSWISFLIX: the TMDB key typed on the phone: 1 = TMDB accepted it and it is kept (blocking) */
 #endif

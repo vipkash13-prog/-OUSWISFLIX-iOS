@@ -21,6 +21,9 @@ void board_invalidate(void); /* (the phone's Home: rows built again on its next 
 #include "core/update.h"
 #include "core/logseal.h"
 #include "core/tmdb.h"
+#include "core/fanart.h"
+#include "core/mtrans.h"
+#include <pthread.h>
 #include "ui/sound.h"
 #include "ui/text.h"
 #include "ui/icon.h"
@@ -57,7 +60,7 @@ static const Opt VOL[] __attribute__((unused)) = { { "10", "10%" }, { "20", "20%
 static const Opt ACCENTS[] = { { "logo", "From the logo" }, { "adaptive", "From the artwork" }, { "purple", "Purple" }, { "violet", "Violet" }, { "fuchsia", "Fuchsia" }, { "pink", "Pink" }, { "rose", "Rose" }, { "red", "Red" }, { "orange", "Orange" }, { "amber", "Amber" }, { "gold", "Gold" }, { "lime", "Lime" }, { "green", "Green" }, { "emerald", "Emerald" }, { "teal", "Teal" }, { "cyan", "Cyan" }, { "sky", "Sky" }, { "blue", "Blue" }, { "indigo", "Indigo" }, { "lavender", "Lavender" }, { "plum", "Plum" }, { "magenta", "Magenta" }, { "coral", "Coral" }, { "peach", "Peach" }, { "sand", "Sand" }, { "olive", "Olive" }, { "mint", "Mint" }, { "ocean", "Ocean" }, { "slate", "Slate" }, { "graphite", "Graphite" } };
 #define N(a) ((int)(sizeof(a) / sizeof(a)[0]))
 
-enum { P_MAIN = 0, P_PLAY, P_SUBS, P_AUDIO, P_LOOK, P_LANG, P_ADDONS, P_ABOUT, P_DL, P_TRAKT, P_PROF, P_ROWS, P_N };
+enum { P_MAIN = 0, P_PLAY, P_SUBS, P_AUDIO, P_LOOK, P_LANG, P_ADDONS, P_ABOUT, P_DL, P_TRAKT, P_PROF, P_ROWS, P_KEYS, P_N }; /* (OUSWISFLIX: P_KEYS, the Keys page, as the TV's) */
 typedef struct { int page; Scroll v[P_N]; int pickKey; const Opt *pickOpts; int pickN; char code[8]; double codeAt; int syncing; } St;
 static St S;
 static float rowY;
@@ -548,7 +551,8 @@ static float main_list(float y) {
       y += head(y, T("Screens")); grp(y, 2);
       nav_row(y, "st_look", TINT_PURPLE, T("Appearance"), T("Accent colour"), P_LOOK); y += RH;
       { const char *cur = store_get("uiLang", "ar"); nav_row(y, "st_lang", TINT_TEAL, T("Language"), !strcmp(cur, "auto") ? T("Auto") : i18n_lang_name(cur), P_LANG); } y = grp_end();
-      int sup = welcome_support_url()[0] != 0, gh = welcome_github_url()[0] != 0; y += head(y, T("Account and system")); grp(y, 3);
+      int sup = welcome_support_url()[0] != 0, gh = welcome_github_url()[0] != 0; y += head(y, T("Account and system")); grp(y, 4);
+      nav_row(y, "pf_lock", TINT_GREY, T("Keys"), NULL, P_KEYS); y += RH; /* (OUSWISFLIX: the Keys page, as the TV's) */
       { char n[16]; snprintf(n, sizeof n, "%d", sb_addon_on_count()); nav_row(y, "st_addon", TINT_PINK, T("Addons"), T1("{n} on", "n", n), P_ADDONS); y += RH; }
       { int ts = scrobble_state(); nav_row(y, "trakt", RGB(0x64, 0x38, 0xd0), "Trakt", ts == TRAKT_LINKED ? (scrobble_user()[0] ? scrobble_user() : T("Connected")) : NULL, P_TRAKT); y += RH; }
       { const char *av = update_avail(); nav_row(y, "st_about", av ? TINT_GREEN : TINT_GREY, T("About"), av ? T1("Version {v} is available", "v", av) : T("Version, updates and logs"), P_ABOUT); if (av) gfx_circle(gx + gw - 26 - 32 - 22, y + RH / 2, 8, RGB(0x34, 0xc7, 0x59)); } /* (a newer version out: its green dot, beside the row that installs it) */
@@ -561,6 +565,41 @@ static float main_list(float y) {
         icon_draw(in ? "st_out" : "ph_chev", bx - 20, by - 20, 40, in ? RGB(0xf0, 0x7a, 0x7a) : WHITE_A(240)); hit_act(bx - 44, by - 44, 88, 88, logout_act, 0, 0); y = grp_end(); }
   return y; }
 /* the first page as a picture under a sub-page being swiped away (nothing in it takes the finger) */
+
+/* ---- OUSWISFLIX: Keys, as the TV app's page: each service's key, the user's own over the app's. Typed here (the
+   phone is the phone: no code to scan), checked with the service before it is kept, and removed with one tap; the
+   app's own key (the build's) stays under it. Never shown: only whose key is in use ---- */
+typedef struct { const char *name, *what, *where; int (*has)(void), (*own)(void), (*built)(void), (*try_)(const char *); void (*clear)(void); } KeyDef;
+static int fa_has(void) { return fanart_has_key(); } static int gm_has(void) { return mtrans_has_key(); }
+static void fa_clear(void) { fanart_key_clear(); tmdb_relookup(); }
+static const KeyDef KEYDEFS[] = {
+  { "TMDB", "Titles, stories and posters in Arabic", "themoviedb.org", tmdb_has_key, tmdb_own_key, tmdb_builtin, tmdb_key_try, tmdb_key_clear },
+  { "Fanart.tv", "Arabic logos and backdrops", "fanart.tv", fa_has, fanart_own_key, fanart_builtin, fanart_key_try, fa_clear },
+  { "Gemini", "Machine translation into Arabic", "aistudio.google.com", gm_has, mtrans_own_key, mtrans_builtin, mtrans_key_try, mtrans_key_clear },
+};
+#define NKEYS ((int)(sizeof KEYDEFS / sizeof KEYDEFS[0]))
+static struct { int which, editing; char buf[220]; TEd ed; volatile int busy, result; } KS = { -1 };
+static void *key_worker(void *arg) { int i = (int)(intptr_t)arg; char k[220]; snprintf(k, sizeof k, "%s", KS.buf); KS.result = KEYDEFS[i].try_(k) ? 1 : 2; KS.busy = 0; return NULL; }
+static void key_edit(int i, int b) { (void)b; KS.which = i; KS.buf[0] = 0; KS.result = 0; memset(&KS.ed, 0, sizeof KS.ed); KS.ed.s = KS.buf; KS.ed.cap = sizeof KS.buf; KS.ed.kind = TED_NAME; KS.editing = 1; phone_keyboard(1); }
+static void key_field(int a, int b) { (void)a; (void)b; KS.editing = 1; phone_keyboard(1); }
+static void key_save(int a, int b) { (void)a; (void)b; if (KS.busy || KS.which < 0 || !KS.buf[0]) return; KS.busy = 1; KS.result = 0; phone_keyboard(0); KS.editing = 0;
+  pthread_t t; if (pthread_create(&t, NULL, key_worker, (void *)(intptr_t)KS.which) == 0) pthread_detach(t); else KS.busy = 0; }
+static void key_cancel(int a, int b) { (void)a; (void)b; if (KS.busy) return; KS.which = -1; KS.editing = 0; phone_keyboard(0); }
+static void key_remove(int i, int b) { (void)b; KEYDEFS[i].clear(); pplat_haptic_k(HK_PICK, 0.8f); toast(KEYDEFS[i].built() ? T("Your key is removed: the app\xe2\x80\x99s own key is in use") : T("Your key is removed"), 2200, NULL); }
+static float keys_page(float y) {
+  if (KS.result && !KS.busy && KS.which >= 0) { int ok = KS.result == 1; toast(ok ? T("Key saved") : T("That key didn\xe2\x80\x99t work. Check it and try again"), 2400, NULL); pplat_haptic_k(ok ? HK_PICK : HK_TICK, 0.8f); if (ok) { if (KS.which == 1) tmdb_relookup(); KS.which = -1; } KS.result = 0; }
+  text_draw_wrapped(T("Your own keys go before the app\xe2\x80\x99s. Each key is checked with its service before it is kept, and stays on this phone only."), PAD + 12, y, SB_W - 2 * PAD - 24, 4, F_SMALL, 500, TXT3, 0, ALIGN_START, 32); y += 120;
+  for (int i = 0; i < NKEYS; i++) { const KeyDef *d = &KEYDEFS[i]; int own = d->own(), has = d->has(), ed = KS.which == i;
+    y += head(y, d->name); grp(y, 2 + (own ? 1 : 0));
+    rowSubOk = 1; row_base(y, NULL, 0, T(d->what), own ? T("Your key is in use") : has ? T("The app\xe2\x80\x99s key is in use") : T("No key yet"), RH); y += RH;
+    rowSubOk = 1; act_row(y, NULL, 0, own ? T("Change your key") : T("Add your key"), T1("Free from {site}", "site", d->where), key_edit, i); y += RH;
+    if (own) { act_row(y, NULL, 0, T("Remove your key"), NULL, key_remove, i); y += RH; }
+    y = grp_end();
+    if (ed) { float fh = 96; grp_h(y, fh); if (ted_field(&KS.ed, gx + 26, y, gw - 52, fh, F_BODY, 500, TXT, T("Paste the key here"), WHITE_A(105), KS.editing, 0)) key_field(0, 0); y += fh + 20;
+      float bw = (SB_W - 2 * PAD - 20) / 2;
+      if (KS.busy) { spinner(SB_W / 2, y + 40, 22); text_draw(T("Checking the key\xe2\x80\xa6"), SB_W / 2, y + 80, F_SMALL, 600, TXT3, 0, 0, ALIGN_CENTER); y += 130; }
+      else { button(PAD, y, bw, 80, NULL, T("Save"), 2, key_save, 0, 0); button(PAD + bw + 20, y, bw, 80, NULL, T("Cancel"), 0, key_cancel, 0, 0); y += 110; } } }
+  return y; }
 static int page_parent(int p) { return p == P_SUBS || p == P_AUDIO ? P_PLAY : p == P_ROWS ? P_LOOK : P_MAIN; } /* Subtitles and Audio live inside Playback */
 static void s_list(void) { float y = INS_T + 150 - S.v[P_MAIN].pos; nsw = nch = 0; phone_col_push(1100); main_list(y); phone_col_pop(); s_head(T("Settings"), S.v[P_MAIN].pos); } /* (in its column, as when shown: no jump as it lands) */
 /* a page's own rows (the list, Playback, Subtitles...): drawn where it is, or under the one swiped back from */
@@ -696,6 +735,7 @@ static float page_body(int pg, float y, const char **titleOut) { const char *tit
           rres = 150; row_base(y, NULL, 0, nm, ds, RH); if (!sb_addon_on(ad)) text_draw(T("Off"), gx + gw - 26 - 32 - 14, y + RH / 2 - text_line_height(F_SMALL) / 2.0f, F_SMALL, 700, TXT3, 0, 0, ALIGN_END); icon_draw("ph_chev", gx + gw - 26 - 32, y + RH / 2 - 16, 32, WHITE_A(100)); hit_act(gx, y, gw, RH, addon_open, i, 0); y += RH; i++; } /* a tap: its own sheet */ y = grp_end(); }
       else text_draw_wrapped(T("No addons. Sign in, or add them from the Stremio site on this phone."), PAD, y + 20, SB_W - 2 * PAD, 3, F_BODY, 500, TXT2, 0, ALIGN_START, 34);
       break; }
+    case P_KEYS: title = T("Keys"); y = keys_page(y); break;
     case P_ABOUT: { title = T("About"); const char *av = update_avail(); int st = update_state();
       /* the app: its mark and version */
       { float cx = SB_W / 2; ox_mark(cx - 56, y, 112, 26); /* OUSWISFLIX: its own mark and name, the source it is built on and its licence */
@@ -754,6 +794,7 @@ static void s_leave(void) { direct = 0; }
 int ph_settings_direct(void) { return direct; }
 Screen phSet = { s_enter, s_leave, s_key, NULL, s_draw, NULL, NULL, NULL, NULL, phSet_out };
 void ph_settings_arrange_from_home(const char *title) { arOpenPress = ph_last_press(); snprintf(arWant, sizeof arWant, "%s", title ? title : ""); phSettingsPage = P_ROWS; dscP = &phHome; dscId = SCR_HOME; arMode = 1; arSeen = app_now() + 1; pplat_haptic_k(HK_PICK, 0.9f); app_go(SCR_SET, NULL, 0); }
+void ph_settings_open_keys(void) { app_go(SCR_SET, NULL, 0); S.page = P_KEYS; }
 void ph_settings_open_about(void) { app_go(SCR_SET, NULL, 0); S.page = P_ABOUT; }
 void ph_settings_open_rows(void) { app_go(SCR_SET, NULL, 0); S.page = P_ROWS; if (getenv("SB_ROWS_MODE")) { arMode = 1; arSeen = app_now() + 5; } } /* (development: SB_OPEN=rows, SB_ROWS_MODE=1 in arrange mode) */
 void ph_settings_dev(const char *a) { ph_settings_open_about(); if (!strcmp(a, ":logs")) logs_act(0, 0); else if (!strcmp(a, ":check")) check_act(0, 0); else if (!strcmp(a, ":news")) news_act(0, 0); } /* (development: SB_OPEN="about", "about:logs", "about:check") */

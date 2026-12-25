@@ -144,3 +144,4 @@ const char *mtrans_ar(const char *src) {
   e->at = now; pump();
   return e->st == 3 && e->dst ? e->dst : src;
 }
+int mtrans_key_try(const char *raw) { mtrans_init(); return key_from_phone(raw); } /* OUSWISFLIX: the phone's own Keys page (blocking: a worker thread) */

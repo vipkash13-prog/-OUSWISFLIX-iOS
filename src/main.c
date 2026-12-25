@@ -536,6 +536,7 @@ int main(int argc, char **argv) {
       else if (!strncmp(o, "search:", 7)) { extern void search_dev_query(const char *q); app_go(SCR_SEARCH, NULL, 0); search_dev_query(o + 7); }
 #else
       else if (!strcmp(o, "rows")) { extern void ph_settings_open_rows(void); ph_settings_open_rows(); } /* (development: Arrange rows) */
+      else if (!strcmp(o, "keys")) { extern void ph_settings_open_keys(void); ph_settings_open_keys(); } /* (OUSWISFLIX, development: the Keys page) */
       else if (!strncmp(o, "about", 5)) { extern void ph_settings_dev(const char *a); ph_settings_dev(o + 5); } /* (development: "about", "about:logs" shares the logs, "about:check" checks for updates) */
 #endif
       fprintf(stderr, "[dev] opened %s\n", o); }

@@ -13,4 +13,5 @@ const char *mtrans_gemini_base(void); /* OUSWISFLIX: where Gemini is asked (Goog
 int  mtrans_key_get(char *out, unsigned cap); /* OUSWISFLIX: the key in use (the user's, else the build's) for the subtitles' translation (core/subtr.c): 1 when there is one */
 unsigned mtrans_generation(void);
 unsigned mtrans_arrived(void); /* how many translations came in so far: a page that keeps its words made once makes them again when it moves */
+int  mtrans_key_try(const char *raw); /* OUSWISFLIX: the Gemini key typed on the phone: 1 = Google accepted it and it is kept (blocking) */
 #endif

@@ -72,3 +72,4 @@ int fanart_art(const char *kind, const char *id, const char *lang, char *logo, s
   if (bg && bcap) snprintf(bg, bcap, "%s", pick_bg(js_arr(j, tv ? "showbackground" : "moviebackground"), lang));
   cJSON_Delete(j); return 1;
 }
+int fanart_key_try(const char *raw) { fanart_init(); return key_from_phone(raw); } /* OUSWISFLIX: the phone's own Keys page (blocking: a worker thread) */

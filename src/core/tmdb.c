@@ -416,3 +416,4 @@ const char *tmdb_orig_lang(const char *imdbId) {
   char p[96]; snprintf(p, sizeof p, "/find/%s?external_source=imdb_id", id); snprintf(OL[k].id, sizeof OL[k].id, "%s", id); OL[k].busy = 1;
   if (!tmdb_request(p, on_orig, (void *)(intptr_t)k)) { OL[k].busy = 0; return ""; } /* (no key: nothing to know it from) */
   return NULL; }
+int tmdb_key_try(const char *raw) { if (!inited) tmdb_init(); return key_from_phone(raw); } /* OUSWISFLIX: the phone's own Keys page (blocking: a worker thread) */
