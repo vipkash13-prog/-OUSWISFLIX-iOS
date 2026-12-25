@@ -76,6 +76,22 @@ jobs:
           key: ios-v1-${{ runner.os }}-${{ hashFiles('tools/ios/build-deps.sh', 'tools/ios/sdl-scenes.patch', 'tools/ios/jthread_compat.h', 'tools/engine/**', 'tools/gopeed/**', 'tools/dts/**', 'tools/dovi/**', 'tools/ouswisflix/ci-build-ios.sh') }}
           restore-keys: ios-v1-${{ runner.os }}-
 
+      - name: فحص المفاتيح
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          FANART_API_KEY: ${{ secrets.FANART_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUBDL_API_KEY: ${{ secrets.SUBDL_API_KEY }}
+          SUBSOURCE_API_KEY: ${{ secrets.SUBSOURCE_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          TORRENT_PIN: ${{ secrets.TORRENT_PIN }}
+        run: |
+          # each key: there or not, its length only, never its value
+          for k in TMDB_API_KEY TRAKT_CLIENT_ID FANART_API_KEY GEMINI_API_KEY SUBDL_API_KEY SUBSOURCE_API_KEY GROQ_API_KEY OPENROUTER_API_KEY TORRENT_PIN; do
+            v="${!k:-}"; if [ -n "$v" ]; then echo "$k: موجود (${#v} حرفاً)"; else echo "$k: غير موجود"; fi
+          done
       - name: البناء
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
@@ -84,6 +100,9 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SUBDL_API_KEY: ${{ secrets.SUBDL_API_KEY }}
           SUBSOURCE_API_KEY: ${{ secrets.SUBSOURCE_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          TORRENT_PIN: ${{ secrets.TORRENT_PIN }}
           SB_EXTRA_CFLAGS: -DSB_BUILD_NO=${{ github.run_number }}   # (the build's number in Settings > About)
         run: bash tools/ouswisflix/ci-build-ios.sh
 
