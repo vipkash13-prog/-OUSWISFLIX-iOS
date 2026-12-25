@@ -244,5 +244,15 @@
  "No bonds shown yet at this point": "لا علاقات ظاهرة لين هذه النقطة",
  "Left and right move an episode · OK the next season": "يمين ويسار للحلقة · موافق للموسم التالي",
  "I finished the film": "شاهدت الفيلم كاملاً",
- "Played by {name}": "يؤدي الدور: {name}"
+ "Played by {name}": "يؤدي الدور: {name}",
+ "Oman": "عُمان",
+ "Recently added films": "أفلام أضيفت حديثاً",
+ "The full guide is being read in the background": "دليل البرامج الكامل يُقرأ الآن في الخلفية",
+ "Live TV channels": "قنوات البث المباشر",
+ "Live TV series": "مسلسلات البث المباشر",
+ "{n} channels have a schedule, read {h} hours ago": "{n} قناة لها جدول، قُرئ قبل {h} ساعة",
+ "Bahrain": "البحرين",
+ "{n} channels have a schedule, read less than an hour ago": "{n} قناة لها جدول، قُرئ قبل أقل من ساعة",
+ "Recently added series": "مسلسلات أضيفت حديثاً",
+ "Live TV films": "أفلام البث المباشر"
 }
