@@ -695,13 +695,13 @@ static int mt_src(int *list, int *idx) { int bl = 0, bi = -1, bs = -1;
   if (mkv && P.mkvTracksOk) for (int i = 0; i < P.nEmb && i < 16; i++) { const VidTrack *t = &P.emb[i]; if (embKind[i] != 1 && embKind[i] != 2) continue; if (mt_is_ar(t->lang)) continue; /* OUSWISFLIX: the file's own text tracks (read here: in sync with the film) */
     int sc = (t->forced ? 0 : 100) + (lang_match(t->lang, "eng") ? 20 : 0) + 5; if (sc > bs) { bs = sc; bl = 3; bi = i; } }
   if (bi < 0) return 0; if (list) *list = bl; if (idx) *idx = bi; return 1; }
-static int mt_offer(void) { return !P.isTrailer && (MT.on || (!mt_any_arabic() && mt_src(NULL, NULL))); } /* (its row: only where no Arabic subtitle is there) */
+static int mt_offer(void) { return !P.isTrailer; } /* (OUSWISFLIX, the owner's choice: its row always there, even beside a ready Arabic subtitle, which may not match the film; by itself only where no Arabic is there) */
 static int mt_auto_ok(void) { return !P.isTrailer && !MT.on && !P.extLoading && !P.adxLoading && !mt_any_arabic() && mt_src(NULL, NULL) && mtrans_has_key(); }
 static void set_emb_sub(int n);
 static void mt_start(int byHand) {
   int keep = !strncmp(P.curSub, "ext:", 4) && P.pick.list && !mt_is_ar(P.pick.lang), li = 0, ix = -1; /* (a subtitle in another language on: that one) */
   int keepEmb = -1; if (!keep && !strncmp(P.curSub, "emb:", 4) && SL.mkv && !SL.tv && mkv) { int en = atoi(P.curSub + 4); for (int i = 0; i < P.nEmb && i < 16; i++) if (P.emb[i].idx == en && (embKind[i] == 1 || embKind[i] == 2) && !mt_is_ar(P.emb[i].lang)) keepEmb = i; } /* (the file's own track in another language on: that one) */
-  if (!keep && keepEmb < 0 && !mt_src(&li, &ix)) return;
+  if (!keep && keepEmb < 0 && !mt_src(&li, &ix)) { if (byHand) toast(T("No subtitle in another language to translate yet"), 3000, NULL); return; }
   if (keepEmb >= 0) { li = 3; ix = keepEmb; }
   else if (!keep && li == 3) set_emb_sub(P.emb[ix].idx);
   else if (!keep) set_ext_sub(li, li == 1 ? &P.ext[ix] : &P.adx[ix]);

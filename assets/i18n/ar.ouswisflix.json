@@ -176,5 +176,6 @@
  "From {lang}": "من {lang}",
  "Machine translation needs a Gemini key: the original subtitles show": "الترجمة الآلية تحتاج مفتاح جيميناي، وتظهر الترجمة الأصلية",
  "Machine translation stopped: the original subtitles show": "توقفت الترجمة الآلية، وتظهر الترجمة الأصلية",
- "Arabic subtitles": "ترجمات عربية"
+ "Arabic subtitles": "ترجمات عربية",
+ "No subtitle in another language to translate yet": "ما فيه ترجمة بلغة ثانية نترجم منها حالياً"
 }
