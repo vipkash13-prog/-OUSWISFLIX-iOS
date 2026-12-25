@@ -1,6 +1,8 @@
 #include "screens/splash.h"
 #include "screens/board.h"
 #include "core/app.h"
+#include "stb_image.h"
+#include <stdlib.h>
 #include "ui/gfx.h"
 #include "ui/img.h"
 #include "ui/icon.h"
@@ -59,8 +61,14 @@ int splash_pic_ready(void) { return picUp || !on; }
 static void ox_splash_draw(void) {
   float lv = gone ? ease_apply(EASE_CSS_EASE, timer_x(&out)) : 0, fin = 1, a = fin * (1 - lv); /* (OUSWISFLIX: there at once, as the cover under it showed it from the launch) */
   gfx_opacity_push(1 - lv); gfx_rect(0, 0, SB_W, SB_H, 0xff000000u); gfx_opacity_pop();
-  static char u[1100]; if (!u[0]) snprintf(u, sizeof u, "file://%s/ox_splash.jpg", plat_asset_dir());
-  float asp = 0; GLuint tex = img_get(u, 1290, 2796, &asp);
+  /* OUSWISFLIX: the picture read at once, on the first frame (a few tens of ms), never left to the picture queue: the logo
+     is there from the first frame, not a black screen while the queue gets to it */
+  static GLuint tex; static float asp; static int tried;
+  if (!tried) { tried = 1; char p[1100]; snprintf(p, sizeof p, "%s/ox_splash.jpg", plat_asset_dir()); FILE *f = fopen(p, "rb");
+    if (f) { fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET); unsigned char *d = n > 0 ? malloc((size_t)n) : NULL;
+      if (d && fread(d, 1, (size_t)n, f) == (size_t)n) { int w = 0, h = 0, ch = 0; unsigned char *px = stbi_load_from_memory(d, (int)n, &w, &h, &ch, 4); if (px) { tex = gfx_tex_create(px, w, h, 4, 1); asp = h > 0 ? (float)w / h : 0; stbi_image_free(px); } }
+      free(d); fclose(f); }
+    fprintf(stderr, "[start] the start picture: %s\n", tex ? "read" : "not found"); }
   if (tex) picUp = 1;
   if (tex && a > 0.001f) { if (asp <= 0) asp = 1290.0f / 2796.0f; float w = SB_W, h = w / asp; if (h < SB_H) { h = SB_H; w = h * asp; } float s = 1.03f - 0.03f * fin + 0.02f * lv;
     gfx_scale_push(s, s, SB_W / 2, SB_H / 2); gfx_opacity_push(a); gfx_image(tex, SB_W / 2 - w / 2, SB_H / 2 - h / 2, w, h, 0, WHITE_A(255), 0, 0, 1, 1); gfx_opacity_pop(); gfx_scale_pop(); }
