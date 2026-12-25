@@ -1,0 +1,142 @@
+[ctx] audio out ?, digital ?, passthrough ?
+[ctx] tv maxRes=? hdr=? dv=? dts=untested truehd=? av1=? | dv lessons: 8.1 in HLS ?, 5 in HLS ?, HEVC in HLS ? | dtsMode=auto dv7Convert=true
+[ctx] sink the TV's own configs: ?
+[ctx] picture the TV's own configs: ? · no film yet
+[start] 0 MB of RAM, drawing size full
+[start] Mac preview window 393x852 drawable 393x852
+[phone] layout 640x1387 for 393x852, bars 96 / 55
+[gfx] Apple Inc. | Apple Software Renderer | 2.1 APPLE-21.1.1
+[cache] 45311 MB free: the cache kept under 400 MB
+[text] 258 flag pictures
+[xtream] 0 accounts on this TV; nothing read from it as the app opens
+[prev] no converter library
+[home] 7 rows asked
+[loop] start, signed in: 0, Trakt: 0
+[ev] type=512 sc=0 sym=0 win=3
+[ctx] usb none
+[ctx] storage no torrent window yet · RAM ?, CPUs ? · moved 0 time(s)
+[dl] no engine (dlopen(libsbdl.dylib, 0x0002): tried: 'libsbdl.dylib' (no such file), '/System/Volumes/Preboot/Cryptexes/OSlibsbdl.dylib' (no such file), '/usr/lib/libsbdl.dylib' (no such file, not in dyld cache), 'libsbdl.dylib' (no such file)): the plain downloader
+[start] the start picture: read
+[frame] pictures: 0 queued, 35 to upload
+[frame] 1 drawn, 0 fps, 0 MB of pictures, cpu 161.0 ms (pumps 25.0 tick 11.0 draw 122.0 flush 28.0 evict 0.0), swap 0.0 ms, 20 calls 341 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 116.2 ms per frame; text: lines 30.0 ms, widths 2.0 ms, 2 rasterised, 27 shaped, 29 lookups (per frame over 1)
+[mem] app 157 MB (swap -1) · TV free 4096 MB · pictures 0 of 96 MB · textures 20 MB in 8 (kept for reuse 0 MB) · home
+[img] fetches 0 (new connections 0) · decoded from net 0, kept original 21, kept thumbnail 14 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 0 ms p95 0 ms (0)
+[frame] pictures: 0 queued, 36 to upload
+[frame] 10 drawn, 6 fps, 5 MB of pictures, cpu 73.6 ms (pumps 0.6 tick 0.1 draw 52.8 flush 20.7 evict 0.0), swap 0.0 ms, 8 calls 369 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 73.1 ms per frame; text: lines 2.9 ms, widths 0.0 ms, 21 rasterised, 2 shaped, 342 lookups (per frame over 9)
+[cast] 0 TV(s) answered, 0 listed
+[start] ready in 5128 ms
+[update] could not check (HTTP 403)
+[dev] opened detail:series:tt0944947
+[meta] series tt0944947: cinemeta answered its page in 184 ms
+[meta] series tt0944947: cinemeta answered its page in 158 ms
+[reviews] wikidata for series|tt0944947|0|0: status 200, 663 bytes
+[ai] after Gemini: Groq key: none; OpenRouter key: none; DeepSeek key: none
+[reviews] tmdb reviews for series|tt0944947|0|0: status 200, 24709 bytes
+[reviews] tmdb vote for series|tt0944947|0|0: status 200, 7215 bytes
+[credits] 60 people
+[coll] Wikidata: 1 titles asked, 1 in a collection
+[coll] wP8345_Q17164884: Game of Thrones, 5 titles
+[mtrans] mymemory: 200 200
+[storyw] open: tt0944947 (series) at 1:1
+[storyw] 17 characters (series)
+[storyw] no Gemini key
+[storyw] 8 seasons
+[storyw] wikipedia: en: Game of Thrones
+[mtrans] mymemory: 200 200
+[storyw] wikipedia: 12015 letters of the articles
+[storyw] first seasons known
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[storyw] wikidata: 9 family links
+[mtrans] mymemory: 200 200
+[mem] app 227 MB (swap -1) · TV free 4096 MB · pictures 39 of 96 MB · textures 64 MB in 89 (kept for reuse 0 MB) · title
+[img] fetches 40 (new connections 14) · decoded from net 23, kept original 26, kept thumbnail 27 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 1468 ms p95 7808 ms (62)
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/23-story.png
+[mtrans] mymemory: 200 200
+[storyw] card: 0
+[storyw] 80 works of the actor
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/24-story-card.png
+[mtrans] mymemory: 200 200
+[script] finger 1792 at 150,1270 of 640x1387
+[script] finger 1794 at 188,1270 of 640x1387
+[script] finger 1794 at 225,1270 of 640x1387
+[script] finger 1794 at 262,1270 of 640x1387
+[script] finger 1794 at 300,1270 of 640x1387
+[script] finger 1794 at 338,1270 of 640x1387
+[perf] low frame rate on detail: 6 fps against 60 for 10 s
+[mtrans] mymemory: 200 200
+[script] finger 1794 at 375,1270 of 640x1387
+[script] finger 1794 at 412,1270 of 640x1387
+[script] finger 1794 at 450,1270 of 640x1387
+[script] finger 1794 at 488,1270 of 640x1387
+[script] finger 1794 at 525,1270 of 640x1387
+[script] finger 1794 at 562,1270 of 640x1387
+[script] finger 1794 at 600,1270 of 640x1387
+[script] finger 1793 at 600,1270 of 640x1387
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[frame] pictures: 0 queued, 0 to upload
+[frame] 300 drawn, 7 fps, 41 MB of pictures, cpu 59.1 ms (pumps 0.3 tick 0.1 draw 56.9 flush 2.2 evict 0.0), swap 0.0 ms, 64 calls 263 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 58.5 ms per frame; text: lines 0.4 ms, widths 0.0 ms, 143 rasterised, 553 shaped, 12653 lookups (per frame over 290)
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/24b-story-works-swiped.png
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[cast] 0 TV(s) answered, 0 listed
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mem] app 254 MB (swap -1) · TV free 4096 MB · pictures 41 of 96 MB · textures 66 MB in 97 (kept for reuse 0 MB) · title
+[img] fetches 47 (new connections 14) · decoded from net 30, kept original 26, kept thumbnail 27 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 1000 ms p95 7808 ms (69)
+[mtrans] mymemory: 200 200
+[perf] a hiccup: 6 fps at the lowest, 30 s, detail
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[mtrans] mymemory: 200 200
+[frame] pictures: 0 queued, 0 to upload
+[frame] 600 drawn, 6 fps, 41 MB of pictures, cpu 62.4 ms (pumps 0.1 tick 0.0 draw 62.3 flush 0.1 evict 0.0), swap 0.0 ms, 66 calls 271 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 62.0 ms per frame; text: lines 0.0 ms, widths 0.0 ms, 9 rasterised, 9 shaped, 11633 lookups (per frame over 300)
+[mem] app 254 MB (swap -1) · TV free 4096 MB · pictures 41 of 96 MB · textures 66 MB in 97 (kept for reuse 0 MB) · title
+[img] fetches 47 (new connections 14) · decoded from net 30, kept original 26, kept thumbnail 27 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 1000 ms p95 7808 ms (69)
+[cast] 0 TV(s) answered, 0 listed
+0   stremioorigin-phone                 0x0000000104c0d5e0 on_alarm + 28
+1   stremioorigin-phone                 0x0000000104a55628 on_signal + 1448
+2   libsystem_platform.dylib            0x0000000185ab16a4 _sigtramp + 56
+3   ???                                 0x00000001159554e0 0x0 + 4657075424
+4   GLRendererFloat                     0x00000001e6337338 gldRenderFillTriangles + 108
+5   ???                                 0x0000000115949218 0x0 + 4657025560
+6   GLEngine                            0x00000001e6320134 gleDrawArraysOrElements_ExecCore + 880
+7   GLEngine                            0x00000001e6283f48 glDrawArrays_IMM_Exec + 672
+8   stremioorigin-phone                 0x0000000104b54198 gfx_flush + 1224
+9   stremioorigin-phone                 0x0000000104b55e40 quad + 160
+10  stremioorigin-phone                 0x0000000104b55cac nine + 2516
+11  stremioorigin-phone                 0x0000000104b572c0 gfx_shadow + 368
+12  stremioorigin-phone                 0x0000000104be4ed0 draw + 4636
+13  stremioorigin-phone                 0x0000000104a50c9c app_draw + 896
+14  stremioorigin-phone                 0x0000000104c0c8c4 main + 9748
+15  dyld                                0x00000001856d6b98 start + 6076

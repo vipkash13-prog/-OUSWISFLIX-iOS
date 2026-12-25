@@ -1,0 +1,79 @@
+[ctx] audio out ?, digital ?, passthrough ?
+[ctx] tv maxRes=? hdr=? dv=? dts=untested truehd=? av1=? | dv lessons: 8.1 in HLS ?, 5 in HLS ?, HEVC in HLS ? | dtsMode=auto dv7Convert=true
+[ctx] sink the TV's own configs: ?
+[ctx] picture the TV's own configs: ? · no film yet
+[start] 0 MB of RAM, drawing size full
+[start] Mac preview window 393x852 drawable 393x852
+[phone] layout 640x1387 for 393x852, bars 96 / 55
+[gfx] Apple Inc. | Apple Software Renderer | 2.1 APPLE-21.1.1
+[cache] 45305 MB free: the cache kept under 400 MB
+[text] 258 flag pictures
+[xtream] 0 accounts on this TV; nothing read from it as the app opens
+[prev] no converter library
+[home] 7 rows asked
+[loop] start, signed in: 0, Trakt: 0
+[ev] type=512 sc=0 sym=0 win=3
+[ctx] usb none
+[ctx] storage no torrent window yet · RAM ?, CPUs ? · moved 0 time(s)
+[dl] no engine (dlopen(libsbdl.dylib, 0x0002): tried: 'libsbdl.dylib' (no such file), '/System/Volumes/Preboot/Cryptexes/OSlibsbdl.dylib' (no such file), '/usr/lib/libsbdl.dylib' (no such file, not in dyld cache), 'libsbdl.dylib' (no such file)): the plain downloader
+[start] the start picture: read
+[frame] pictures: 0 queued, 35 to upload
+[frame] 1 drawn, 0 fps, 0 MB of pictures, cpu 171.0 ms (pumps 25.0 tick 18.0 draw 123.0 flush 30.0 evict 0.0), swap 0.0 ms, 20 calls 338 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 134.8 ms per frame; text: lines 28.0 ms, widths 1.0 ms, 2 rasterised, 27 shaped, 29 lookups (per frame over 1)
+[mem] app 156 MB (swap -1) · TV free 4096 MB · pictures 0 of 96 MB · textures 20 MB in 8 (kept for reuse 0 MB) · home
+[img] fetches 0 (new connections 0) · decoded from net 0, kept original 21, kept thumbnail 14 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 0 ms p95 0 ms (0)
+[net] couldn't look up thepiratebay-plus.strem.fun
+[home] the addons on changed (a profile switched, or one turned on or off): the rows made again
+[home] the addons on changed (a profile switched, or one turned on or off): the rows made again
+[frame] pictures: 0 queued, 36 to upload
+[frame] 10 drawn, 5 fps, 5 MB of pictures, cpu 73.1 ms (pumps 0.7 tick 0.0 draw 52.9 flush 20.2 evict 0.0), swap 0.0 ms, 9 calls 373 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 72.9 ms per frame; text: lines 4.8 ms, widths 0.0 ms, 22 rasterised, 5 shaped, 344 lookups (per frame over 9)
+[cast] 0 TV(s) answered, 0 listed
+[start] ready in 7018 ms
+[update] could not check (HTTP 403)
+[dev] opened detail:movie:tt0468569
+[meta] movie tt0468569: cinemeta answered its page in 190 ms
+[meta] movie tt0468569: cinemeta answered its page in 169 ms
+[reviews] wikidata for movie|tt0468569|0|0: status 200, 1635 bytes
+[ai] after Gemini: Groq key: none; OpenRouter key: none; DeepSeek key: none
+[reviews] tmdb reviews for movie|tt0468569|0|0: status 200, 25650 bytes
+[reviews] tmdb vote for movie|tt0468569|0|0: status 200, 1915 bytes
+[credits] 60 people
+[coll] t263: مجموعة : فارس الظلام, 3 titles
+[mtrans] mymemory: 200 200
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/15-film-page.png
+[addon] streams asked of Torrentio for movie tt0468569
+[addon] streams asked of MediaFusion | ElfHosted for movie tt0468569
+[addon] streams from Torrentio: 500 (512 ms)
+[addon] Torrentio answered 200 for tt0468569: 500 links in 512 ms
+[text] fallback font /System/Library/Fonts/Hiragino Sans GB.ttc
+[addon] streams from MediaFusion | ElfHosted: 0 (1012 ms)
+[addon] MediaFusion | ElfHosted answered 200 for tt0468569: 0 links in 1012 ms
+[mem] app 267 MB (swap -1) · TV free 4096 MB · pictures 38 of 96 MB · textures 67 MB in 73 (kept for reuse 0 MB) · title
+[img] fetches 21 (new connections 11) · decoded from net 10, kept original 21, kept thumbnail 27 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2875 ms p95 8162 ms (45)
+[perf] low frame rate on detail: 3 fps against 60 for 10 s
+[cast] 0 TV(s) answered, 0 listed
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/16-film-sources.png
+[mem] app 278 MB (swap -1) · TV free 4096 MB · pictures 38 of 96 MB · textures 67 MB in 73 (kept for reuse 0 MB) · title
+[img] fetches 21 (new connections 11) · decoded from net 10, kept original 21, kept thumbnail 27 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2875 ms p95 8162 ms (45)
+[perf] a hiccup: 3 fps at the lowest, 30 s, detail
+[frame] pictures: 0 queued, 0 to upload
+[frame] 300 drawn, 3 fps, 38 MB of pictures, cpu 185.8 ms (pumps 0.1 tick 0.1 draw 183.0 flush 2.7 evict 0.0), swap 0.0 ms, 105 calls 661 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 171.1 ms per frame; text: lines 0.3 ms, widths 9.6 ms, 126 rasterised, 180767 shaped, 34606 lookups (per frame over 290)
+[mem] app 278 MB (swap -1) · TV free 4096 MB · pictures 38 of 96 MB · textures 67 MB in 73 (kept for reuse 0 MB) · title
+[img] fetches 21 (new connections 11) · decoded from net 10, kept original 21, kept thumbnail 27 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2875 ms p95 8162 ms (45)
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/17-film-sources-later.png
+[cast] 0 TV(s) answered, 0 listed
+[mem] app 278 MB (swap -1) · TV free 4096 MB · pictures 38 of 96 MB · textures 67 MB in 73 (kept for reuse 0 MB) · title
+[img] fetches 21 (new connections 11) · decoded from net 10, kept original 21, kept thumbnail 27 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2875 ms p95 8162 ms (45)
+[cast] 0 TV(s) answered, 0 listed
+0   stremioorigin-phone                 0x0000000100b215e0 on_alarm + 28
+1   stremioorigin-phone                 0x0000000100969628 on_signal + 1448
+2   libsystem_platform.dylib            0x0000000185ab16a4 _sigtramp + 56
+3   libsystem_c.dylib                   0x00000001859156f4 nanosleep + 220
+4   stremioorigin-phone                 0x0000000100dbd320 SDL_Delay_REAL + 80
+5   stremioorigin-phone                 0x0000000100b20e78 main + 11208
+6   dyld                                0x00000001856d6b98 start + 6076

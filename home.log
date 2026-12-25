@@ -1,0 +1,99 @@
+[ctx] audio out ?, digital ?, passthrough ?
+[ctx] tv maxRes=? hdr=? dv=? dts=untested truehd=? av1=? | dv lessons: 8.1 in HLS ?, 5 in HLS ?, HEVC in HLS ? | dtsMode=auto dv7Convert=true
+[ctx] sink the TV's own configs: ?
+[ctx] picture the TV's own configs: ? · no film yet
+[start] 0 MB of RAM, drawing size full
+[start] Mac preview window 393x852 drawable 393x852
+[phone] layout 640x1387 for 393x852, bars 96 / 55
+[gfx] Apple Inc. | Apple Software Renderer | 2.1 APPLE-21.1.1
+[cache] 45075 MB free: the cache kept under 400 MB
+[text] 258 flag pictures
+[xtream] 0 accounts on this TV; nothing read from it as the app opens
+[prev] no converter library
+[home] 7 rows asked
+[loop] start, signed in: 0, Trakt: 0
+[ev] type=512 sc=0 sym=0 win=3
+[ctx] usb none
+[ctx] storage no torrent window yet · RAM ?, CPUs ? · moved 0 time(s)
+[dl] no engine (dlopen(libsbdl.dylib, 0x0002): tried: 'libsbdl.dylib' (no such file), '/System/Volumes/Preboot/Cryptexes/OSlibsbdl.dylib' (no such file), '/usr/lib/libsbdl.dylib' (no such file, not in dyld cache), 'libsbdl.dylib' (no such file)): the plain downloader
+[start] the start picture: read
+[frame] pictures: 0 queued, 21 to upload
+[frame] 1 drawn, 0 fps, 0 MB of pictures, cpu 865.0 ms (pumps 37.0 tick 73.0 draw 681.0 flush 111.0 evict 0.0), swap 0.0 ms, 18 calls 190 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 787.0 ms per frame; text: lines 5.0 ms, widths 2.0 ms, 2 rasterised, 10 shaped, 5 lookups (per frame over 1)
+[mem] app 157 MB (swap -1) · TV free 4096 MB · pictures 0 of 96 MB · textures 20 MB in 8 (kept for reuse 0 MB) · home
+[img] fetches 0 (new connections 0) · decoded from net 0, kept original 21, kept thumbnail 0 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 0 ms p95 0 ms (0)
+[ai] after Gemini: Groq key: none; OpenRouter key: none; DeepSeek key: none
+[top10] tv: 10 titles of today
+[top10] movie: 10 titles of today
+[top10] anime: 10 titles of today
+[frame] pictures: 0 queued, 40 to upload
+[frame] 10 drawn, 2 fps, 5 MB of pictures, cpu 78.8 ms (pumps 1.0 tick 0.0 draw 55.0 flush 23.8 evict 0.0), swap 0.0 ms, 9 calls 379 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 78.0 ms per frame; text: lines 11.6 ms, widths 0.1 ms, 26 rasterised, 32 shaped, 233 lookups (per frame over 9)
+[mtrans] mymemory: 200 200
+[cast] 0 TV(s) answered, 0 listed
+[start] ready in 5018 ms
+[update] could not check (HTTP 403)
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/1-home.png
+[mtrans] mymemory: 200 200
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/2-home-rows.png
+[mtrans] mymemory: 200 200
+[meta] movie tt1160419: cinemeta answered its page in 219 ms
+[meta] movie tt1160419: cinemeta answered its page in 183 ms
+[reviews] tmdb vote for movie|tt1160419|0|0: status 200, 1489 bytes
+[reviews] tmdb reviews for movie|tt1160419|0|0: status 200, 41539 bytes
+[reviews] wikidata for movie|tt1160419|0|0: status 200, 1050 bytes
+[text] fallback font /System/Library/Fonts/Apple Symbols.ttf
+[text] fallback font /System/Library/Fonts/Supplemental/Arial Unicode.ttf
+[text] fallback font /System/Library/Fonts/Apple Color Emoji.ttc (colour, as a mask)
+[credits] 42 people
+[coll] t726871: مجموعة كثيب, 3 titles
+[mem] app 268 MB (swap -1) · TV free 4096 MB · pictures 47 of 96 MB · textures 71 MB in 76 (kept for reuse 0 MB) · title
+[img] fetches 69 (new connections 21) · decoded from net 45, kept original 21, kept thumbnail 4 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2573 ms p95 7937 ms (50)
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/3-title.png
+[shot] /Users/runner/work/-OUSWISFLIX-iOS/-OUSWISFLIX-iOS/dist/shots/4-title-down.png
+[perf] low frame rate on detail: 7 fps against 60 for 10 s
+[cast] 0 TV(s) answered, 0 listed
+[frame] pictures: 0 queued, 0 to upload
+[frame] 300 drawn, 8 fps, 47 MB of pictures, cpu 111.5 ms (pumps 0.2 tick 0.1 draw 108.5 flush 2.9 evict 0.0), swap 0.0 ms, 73 calls 207 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 110.5 ms per frame; text: lines 0.3 ms, widths 0.0 ms, 104 rasterised, 305 shaped, 19778 lookups (per frame over 290)
+[mem] app 284 MB (swap -1) · TV free 4096 MB · pictures 47 of 96 MB · textures 71 MB in 76 (kept for reuse 0 MB) · title
+[img] fetches 69 (new connections 21) · decoded from net 45, kept original 21, kept thumbnail 4 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2573 ms p95 7937 ms (50)
+[perf] a hiccup: 6 fps at the lowest, 30 s, detail
+[mem] app 284 MB (swap -1) · TV free 4096 MB · pictures 47 of 96 MB · textures 71 MB in 76 (kept for reuse 0 MB) · title
+[img] fetches 69 (new connections 21) · decoded from net 45, kept original 21, kept thumbnail 4 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2573 ms p95 7937 ms (50)
+[frame] pictures: 0 queued, 0 to upload
+[frame] 600 drawn, 8 fps, 47 MB of pictures, cpu 86.4 ms (pumps 0.1 tick 0.0 draw 86.3 flush 0.0 evict 0.0), swap 0.0 ms, 73 calls 207 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 85.5 ms per frame; text: lines 0.0 ms, widths 0.0 ms, 0 rasterised, 0 shaped, 28500 lookups (per frame over 300)
+[cast] 0 TV(s) answered, 0 listed
+[mem] app 284 MB (swap -1) · TV free 4096 MB · pictures 47 of 96 MB · textures 71 MB in 76 (kept for reuse 0 MB) · title
+[img] fetches 69 (new connections 21) · decoded from net 45, kept original 21, kept thumbnail 4 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2573 ms p95 7937 ms (50)
+[frame] pictures: 0 queued, 0 to upload
+[frame] 900 drawn, 6 fps, 47 MB of pictures, cpu 90.5 ms (pumps 0.1 tick 0.0 draw 90.4 flush 0.0 evict 0.0), swap 0.0 ms, 73 calls 207 quads
+[frame] pace 20.8 ms (auto) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+[frame] gl flushes 89.6 ms per frame; text: lines 0.1 ms, widths 0.0 ms, 0 rasterised, 0 shaped, 28500 lookups (per frame over 300)
+[cast] 0 TV(s) answered, 0 listed
+[mem] app 283 MB (swap -1) · TV free 4096 MB · pictures 47 of 96 MB · textures 71 MB in 76 (kept for reuse 0 MB) · title
+[img] fetches 69 (new connections 21) · decoded from net 45, kept original 21, kept thumbnail 4 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 2573 ms p95 7937 ms (50)
+0   stremioorigin-phone                 0x0000000102da55e0 on_alarm + 28
+1   stremioorigin-phone                 0x0000000102bed628 on_signal + 1448
+2   libsystem_platform.dylib            0x0000000185ab16a4 _sigtramp + 56
+3   ???                                 0x0000000113b21418 0x0 + 4625404952
+4   ???                                 0x0000000113b197e0 0x0 + 4625373152
+5   GLRendererFloat                     0x00000001e6337338 gldRenderFillTriangles + 108
+6   ???                                 0x0000000113ae1218 0x0 + 4625142296
+7   GLEngine                            0x00000001e6320134 gleDrawArraysOrElements_ExecCore + 880
+8   GLEngine                            0x00000001e6283f48 glDrawArrays_IMM_Exec + 672
+9   stremioorigin-phone                 0x0000000102cec198 gfx_flush + 1224
+10  stremioorigin-phone                 0x0000000102cede40 quad + 160
+11  stremioorigin-phone                 0x0000000102cedcac nine + 2516
+12  stremioorigin-phone                 0x0000000102ced250 gfx_rrect + 356
+13  stremioorigin-phone                 0x0000000102de21e0 bar_draw_in + 6116
+14  stremioorigin-phone                 0x0000000102de09ec phone_bar_draw + 228
+15  stremioorigin-phone                 0x0000000102be9884 page_draw + 2256
+16  stremioorigin-phone                 0x0000000102be8c9c app_draw + 896
+17  stremioorigin-phone                 0x0000000102da48c4 main + 9748
+18  dyld                                0x00000001856d6b98 start + 6076
