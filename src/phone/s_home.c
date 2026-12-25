@@ -41,6 +41,7 @@ static int feat_keep(const Item *it) { return it->id[0] && (it->background[0] ||
 static void feat_from_rows(Board *b) { /* the spotlight from Home's own catalogs: the first titles of its rows, in turn */
   if (F.n) return; int at[MAXR] = { 0 }, any = 1;
   while (F.n < NFEAT && any) { any = 0; for (int i = 0; i < b->n && F.n < NFEAT; i++) { HRow *r = &b->rows[i]; if (!r->got) continue; if (b->filter && strcmp(r->def.type, b->filter == 1 ? "series" : "movie")) continue; /* (Series or Movies chosen: only those) */
+      if (live_type(r->def.type)) continue; /* (OUSWISFLIX: never a channel in the spotlight) */
       while (at[i] < r->list.n && !feat_keep(&r->list.items[at[i]])) at[i]++;
       if (at[i] < r->list.n) { const Item *c = &r->list.items[at[i]++]; int dup = 0; for (int k = 0; k < F.n; k++) if (!strcmp(F.it[k].id, c->id)) dup = 1; if (!dup) F.it[F.n++] = *c; any = 1; } } }
   if (F.n) { F.touchAt = app_now(); for (int i = 0; i < NFEAT; i++) tween_set(&F.dotW[i], i == 0 ? 34 : 12); } }
@@ -178,7 +179,7 @@ static void home_order(Board *b) { b->ordKey = lay_key(); b->nord = 0; const cha
   if (!live) { int hid = 0; for (int i = 0; i < n; i++) if (sl[i].kind == 2 && sl[i].hidden) hid = 1; if (!hid && b->nord < MAXR + 4) { memmove(b->ord + 2, b->ord + 1, sizeof(int) * (size_t)(b->nord - 1)); b->ord[1] = -5; b->nord++; } } } /* (no live catalogs: its row asks for one) */
 static void load(Board *b, int disc) {
   static CatalogDef defs[MAXR]; int n = disc ? /* (static: 128 of them, each with its addon's whole address, too big for the stack) */ sb_disc_defs(defs, MAXR) : sb_home_defs(defs, MAXR);
-  live_refresh(0); if (live_catalogs() > 0) { int k = 0; for (int i = 0; i < n; i++) if (!live_type(defs[i].type)) defs[k++] = defs[i]; n = k; } /* the live catalogs: in the Live TV row's All channels, not as rows of posters */
+  live_refresh(0); { int k = 0; for (int i = 0; i < n; i++) if (!live_type(defs[i].type)) defs[k++] = defs[i]; n = k; } /* the live catalogs: in the Live TV row's All channels, never rows of posters (OUSWISFLIX: even before the live list is in: a channel never in a row or the spotlight) */
   for (int i = 0; i < b->n; i++) itemlist_clear(&b->rows[i].list); memset(b->rows, 0, sizeof b->rows); b->n = n; b->gen++;
   for (int i = 0; i < n; i++) { b->rows[i].def = defs[i]; b->rows[i].retries = 0; b->rows[i].retryAt = 0; b->rows[i].failed = 0; b->rows[i].askedAt = app_now(); sb_catalog(&b->rows[i].def, got_row, (void *)(uintptr_t)((disc << 24) | (i << 8) | (b->gen & 255))); }
   lib_rows(b); home_order(b); b->fr = -1; (void)disc; F.n = 0; b->loadAt = app_now(); b->waitTold = 0; fprintf(stderr, "[home] %d rows asked\n", n);
@@ -332,7 +333,7 @@ static float nf_wide_row(const char *t, const ItemList *l, float y, Scroll *s, i
     gfx_scale_push(sc, sc, x + cw / 2, y + top + ch / 2); nf_wide(&l->items[i], x, y + top, cw, ch, prog); gfx_scale_pop(); hit_add(x, y + top, cw, ch, focus, NULL, rowIdx, i); }
   return top + ch + 40; }
 /* Top 10: tall posters, a big number in the top corner, the logo and the kind at the foot */
-static float nf_top10(const char *t, const ItemList *l, float y, Scroll *s, int rowIdx, const CatalogDef *def) { if (!l || l->n <= 0) return 0;
+static float nf_top10(const char *t, const ItemList *l, float y, Scroll *s, int rowIdx, const CatalogDef *def) { if (!l || l->n <= 0 || strncmp(l->items[0].id, "tt", 2)) return 0; /* (OUSWISFLIX: TMDB's titles of the day only; nothing else in their place) */
   float cw = 270, ch = 405, gap = 16, top = nf_title(t, y, def); int n = l->n < 10 ? l->n : 10;
   if (y + top + ch < -10 || y > SB_H + 10) { scroll_tick(s); return top + ch + 40; }
   s->max = n * (cw + gap) - gap + 2 * PAD - SB_W; scroll_tick(s); ph_drag(0, y + top, SB_W, ch + 8, s, 0); int rtl = app_rtl();
