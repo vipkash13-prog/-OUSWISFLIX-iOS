@@ -23,6 +23,7 @@ void board_invalidate(void); /* (the phone's Home: rows built again on its next 
 #include "core/tmdb.h"
 #include "core/fanart.h"
 #include "core/mtrans.h"
+#include "core/subkeys.h"
 #include <pthread.h>
 #include "ui/sound.h"
 #include "ui/text.h"
@@ -572,10 +573,14 @@ static float main_list(float y) {
 typedef struct { const char *name, *what, *where; int (*has)(void), (*own)(void), (*built)(void), (*try_)(const char *); void (*clear)(void); } KeyDef;
 static int fa_has(void) { return fanart_has_key(); } static int gm_has(void) { return mtrans_has_key(); }
 static void fa_clear(void) { fanart_key_clear(); tmdb_relookup(); }
+static int sd_has(void) { char k[8]; return subkeys_get(SK_SUBDL, k, sizeof k); } static int sd_own(void) { return subkeys_own(SK_SUBDL); } static int sd_built(void) { return subkeys_builtin(SK_SUBDL); } static int sd_try(const char *k) { return subkeys_try(SK_SUBDL, k); } static void sd_clear(void) { subkeys_clear(SK_SUBDL); }
+static int ss_has(void) { char k[8]; return subkeys_get(SK_SUBSRC, k, sizeof k); } static int ss_own(void) { return subkeys_own(SK_SUBSRC); } static int ss_built(void) { return subkeys_builtin(SK_SUBSRC); } static int ss_try(const char *k) { return subkeys_try(SK_SUBSRC, k); } static void ss_clear(void) { subkeys_clear(SK_SUBSRC); }
 static const KeyDef KEYDEFS[] = {
   { "TMDB", "Titles, stories and posters in Arabic", "themoviedb.org", tmdb_has_key, tmdb_own_key, tmdb_builtin, tmdb_key_try, tmdb_key_clear },
   { "Fanart.tv", "Arabic logos and backdrops", "fanart.tv", fa_has, fanart_own_key, fanart_builtin, fanart_key_try, fa_clear },
   { "Gemini", "Machine translation into Arabic", "aistudio.google.com", gm_has, mtrans_own_key, mtrans_builtin, mtrans_key_try, mtrans_key_clear },
+  { "SubDL", "Arabic subtitles", "subdl.com", sd_has, sd_own, sd_built, sd_try, sd_clear },
+  { "Subsource", "Arabic subtitles", "subsource.net", ss_has, ss_own, ss_built, ss_try, ss_clear },
 };
 #define NKEYS ((int)(sizeof KEYDEFS / sizeof KEYDEFS[0]))
 static struct { int which, editing; char buf[220]; TEd ed; volatile int busy, result; } KS = { -1 };

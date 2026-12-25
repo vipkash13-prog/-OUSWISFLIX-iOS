@@ -6,6 +6,7 @@
 #include "core/json.h"
 #include "core/addons.h"
 #include "core/stremio.h"
+#include "core/subkeys.h"
 #include <zlib.h>
 #include <strings.h>
 #include <stdio.h>
@@ -13,6 +14,8 @@
 #include <string.h>
 #include <math.h>
 #include <pthread.h>
+#include <time.h>
+static double mono_s(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec + ts.tv_nsec / 1e9; }
 static int tc(const char *s, double *out, const char **end) {
   int h = 0, m = 0, sec = 0; char ms[8] = ""; int n = 0; const char *p = s;
   if (sscanf(p, "%d:%d:%d%n", &h, &m, &sec, &n) == 3 && n) { p += n; }
@@ -113,6 +116,32 @@ int subs_parse(const char *txt, Cue **out) {
 }
 void subs_free(Cue *c, int n) { if (!c) return; for (int i = 0; i < n; i++) free(c[i].t); free(c); }
 
+/* OUSWISFLIX: SubDL and Subsource hand out a .zip: the subtitle file in it (a season's pack: the episode's, by its
+   S01E02 / 1x02 in the name, from the address's #e=S01E02). Read by the central directory, 8 MB at most */
+static unsigned u16(const unsigned char *p) { return p[0] | p[1] << 8; }
+static unsigned long u32(const unsigned char *p) { return (unsigned long)p[0] | (unsigned long)p[1] << 8 | (unsigned long)p[2] << 16 | (unsigned long)p[3] << 24; }
+static int sub_ext(const char *n, size_t l) { const char *e[] = { ".srt", ".ass", ".ssa", ".vtt", ".sub", ".txt" }; for (int i = 0; i < 6; i++) { size_t k = strlen(e[i]); if (l > k && !strncasecmp(n + l - k, e[i], k)) return 6 - i; } return 0; }
+static int ep_match(const char *n, size_t l, int se, int ep) { char b[300]; size_t k = l < sizeof b - 1 ? l : sizeof b - 1; for (size_t i = 0; i < k; i++) b[i] = (char)(n[i] >= 'a' && n[i] <= 'z' ? n[i] - 32 : n[i]); b[k] = 0;
+  char p1[24], p2[24], p3[24]; snprintf(p1, sizeof p1, "S%02dE%02d", se, ep); snprintf(p2, sizeof p2, "%dX%02d", se, ep); snprintf(p3, sizeof p3, "E%02d", ep);
+  if (strstr(b, p1) || strstr(b, p2)) return 2; for (const char *c = b; *c; c++) if (*c == 'S' && c[1] >= '0' && c[1] <= '9') { const char *d = c + 1; while (*d >= '0' && *d <= '9') d++; if (*d == 'E' && d[1] >= '0' && d[1] <= '9') return 0; } /* (another season's or episode's SxxEyy) */
+  const char *q = strstr(b, p3); return q && !(q[3] >= '0' && q[3] <= '9') ? 1 : 0; }
+static unsigned char *zip_pick(const unsigned char *z, size_t len, const char *hint, size_t *outLen) {
+  *outLen = 0; if (len < 22) return NULL; long eo = -1; for (long i = (long)len - 22; i >= 0 && i >= (long)len - 65600; i--) if (u32(z + i) == 0x06054b50UL) { eo = i; break; } if (eo < 0) return NULL;
+  unsigned cnt = u16(z + eo + 10); unsigned long cdo = u32(z + eo + 16); int se = 0, ep = 0; if (hint) sscanf(hint, "S%dE%d", &se, &ep);
+  long best = -1; int bestSc = -1; unsigned long bestUs = 0; size_t at = cdo;
+  for (unsigned i = 0; i < cnt && at + 46 <= len && u32(z + at) == 0x02014b50UL; i++) {
+    unsigned nl = u16(z + at + 28), xl = u16(z + at + 30), cl = u16(z + at + 32); unsigned long us = u32(z + at + 24); const char *nm = (const char *)z + at + 46; if (at + 46 + nl > len) break;
+    int sx = sub_ext(nm, nl); if (sx && us > 0 && us < (8u << 20)) { int sc = (ep ? ep_match(nm, nl, se, ep) * 100 : 0) + sx * 10; if (sc > bestSc || (sc == bestSc && us > bestUs)) { bestSc = sc; best = (long)at; bestUs = us; } }
+    at += 46 + nl + xl + cl; }
+  if (best < 0) return NULL; if (ep && bestSc < 100) { int many = 0; at = cdo; for (unsigned i = 0; i < cnt && at + 46 <= len; i++) { unsigned nl = u16(z + at + 28); if (sub_ext((const char *)z + at + 46, nl)) many++; at += 46 + nl + u16(z + at + 30) + u16(z + at + 32); } if (many > 1) return NULL; } /* (a pack without this episode: none, never another's) */
+  unsigned meth = u16(z + best + 10); unsigned long cs = u32(z + best + 20), us = u32(z + best + 24), lo = u32(z + best + 42);
+  if (lo + 30 > len || u32(z + lo) != 0x04034b50UL) return NULL; size_t data = lo + 30 + u16(z + lo + 26) + u16(z + lo + 28); if (data + cs > len) return NULL;
+  unsigned char *out = malloc(us + 1); if (!out) return NULL;
+  if (meth == 0) { memcpy(out, z + data, us < cs ? us : cs); *outLen = us < cs ? us : cs; return out; }
+  if (meth != 8) { free(out); return NULL; }
+  z_stream st; memset(&st, 0, sizeof st); if (inflateInit2(&st, -MAX_WBITS) != Z_OK) { free(out); return NULL; }
+  st.next_in = (unsigned char *)z + data; st.avail_in = (uInt)cs; st.next_out = out; st.avail_out = (uInt)us; int rc = inflate(&st, Z_FINISH); size_t got = us - st.avail_out; inflateEnd(&st);
+  if (rc != Z_STREAM_END && !got) { free(out); return NULL; } *outLen = got; return out; }
 /* some subtitle hosts hand out the .gz file itself (no Content-Encoding): unpacked here, 16 MB at most; then the
    text's own encoding (UTF-16 has zero bytes, so it is decoded before anything reads it as a C string) */
 static char *body_text(const unsigned char *body, size_t len, const char *lang) {
@@ -182,8 +211,14 @@ static pthread_mutex_t jmu = PTHREAD_MUTEX_INITIALIZER; static SubJob *jdone;
 static char *jScript; /* the SubStation file being answered, whole, while its callback runs */
 static void job_finish(SubJob *j) { pthread_mutex_lock(&jmu); j->next = jdone; jdone = j; pthread_mutex_unlock(&jmu); }
 static void list_parse(SubJob *j);
+static void builtin_list(SubJob *j);
 static void *job_main(void *a) { plat_thread_background(5);
-  SubJob *j = a; j->body = net_fetch_sync(j->url, &j->len, &j->status, 20000); /* one addon's limit: the others never wait for it */
+  SubJob *j = a;
+  if (j->os == 2 || j->os == 3) { builtin_list(j); job_finish(j); return NULL; } /* (OUSWISFLIX: SubDL, Subsource) */
+  { char fetch[SB_SUB_URL + 200], hint[16] = ""; snprintf(fetch, sizeof fetch, "%s", j->url); char *fr = strstr(fetch, "#e="); if (fr) { snprintf(hint, sizeof hint, "%s", fr + 3); *fr = 0; } /* (OUSWISFLIX: a pack's episode, never sent) */
+    if (!strncmp(fetch, "subsrc://", 9)) { char k[160], hd[220], u[300]; if (subkeys_get(SK_SUBSRC, k, sizeof k)) { snprintf(hd, sizeof hd, "X-API-Key: %s", k); snprintf(u, sizeof u, "https://api.subsource.net/api/v1/subtitles/%s/download", fetch + 9); j->body = net_fetch_sync_hdr(u, hd, &j->len, &j->status, 20000); } }
+    else j->body = net_fetch_sync(fetch, &j->len, &j->status, 20000); /* one addon's limit: the others never wait for it */
+    if (j->body && j->len > 4 && !j->list && j->body[0] == 'P' && j->body[1] == 'K' && j->body[2] == 3 && j->body[3] == 4) { size_t n = 0; unsigned char *f = zip_pick(j->body, j->len, hint[0] ? hint : NULL, &n); free(j->body); j->body = f; j->len = n; if (!f) fprintf(stderr, "[subs] a .zip with no subtitle for this%s\n", hint[0] ? " episode" : ""); } }
   if (j->os) {} /* read on the main thread (on_list) */
   else if (j->list) list_parse(j);
   else if (j->body) { char *t = body_text(j->body, j->len, j->lang[0] ? j->lang : NULL); free(j->body); j->body = NULL;
@@ -193,12 +228,12 @@ static void *job_main(void *a) { plat_thread_background(5);
 }
 static void job_start(SubJob *j) { pthread_t t; if (pthread_create(&t, NULL, job_main, j)) job_main(j); else pthread_detach(t); }
 static void find_answer(SubJob *j);
-static void on_list(int st, const unsigned char *b, size_t n, void *ud);
+static void list_part(SubJob *j);
 void subs_pump(void) {
   pthread_mutex_lock(&jmu); SubJob *l = jdone; jdone = NULL; pthread_mutex_unlock(&jmu);
   SubJob *rev = NULL; while (l) { SubJob *nx = l->next; l->next = rev; rev = l; l = nx; } /* in the order they finished */
   while (rev) { SubJob *j = rev; rev = j->next;
-    if (j->os) on_list(j->status, j->body ? j->body : (const unsigned char *)"", j->len, j->ud);
+    if (j->os) list_part(j);
     else if (j->list) find_answer(j);
     else { jScript = j->script; j->script = NULL; j->cb(j->status, j->cues, j->n, j->ud); free(jScript); jScript = NULL; }
     free(j->body); free(j->url); free(j->got); free(j); }
@@ -238,24 +273,73 @@ int subs_hash_of(const char *url, char out[24], double *size) {
   pthread_mutex_lock(&hmu); int ok = hHash[0] && !strcmp(url, hUrl); if (ok) { snprintf(out, 24, "%s", hHash); if (size) *size = hSize; } pthread_mutex_unlock(&hmu); return ok;
 }
 
-/* ---- the built-in OpenSubtitles list: asked by id alone, English first, then by name, 12 per language ---- */
-typedef struct { void (*cb)(SubEntry *, int, int, void *); void *ud; } ListReq;
-static int cmp_os(const void *a, const void *b) { const SubEntry *x = a, *y = b; int xe = !strcmp(x->lang, "eng"), ye = !strcmp(y->lang, "eng"); if (xe != ye) return ye - xe; int c = strcmp(x->name, y->name); return c ? c : x->n - y->n; }
-static void on_list(int st, const unsigned char *b, size_t n, void *ud) {
-  (void)n; ListReq *r = ud; cJSON *j = st == 200 ? net_json(b) : NULL; const cJSON *arr = js_arr(j, "subtitles"), *s;
-  SubEntry *out = calloc(256, sizeof *out); int no = 0; char langs[64][8]; int per[64], nl = 0;
-  if (arr) cJSON_ArrayForEach(s, arr) { if (no >= 256) break; const char *url = js_str(s, "url", NULL); char lang[8]; snprintf(lang, sizeof lang, "%s", js_str(s, "lang", "")); for (char *p = lang; *p; p++) if (*p >= 'A' && *p <= 'Z') *p += 32; if (!*lang || !url || strlen(url) >= sizeof out->url) continue;
+/* ---- the built-in lists: OpenSubtitles (asked by id alone), and SubDL and Subsource (OUSWISFLIX: by the IMDb
+   number, Arabic first, with their keys); each on its own thread with its own limit, one answer once all have come
+   (a source that doesn't answer never holds the others longer than its limit): Arabic, then English, then by name,
+   12 per language and source ---- */
+typedef struct { void (*cb)(SubEntry *, int, int, void *); void *ud; int pending, ok; SubEntry *all; int n, cap; double t0; } ListReq;
+static int lang_rank(const char *l) { return !strcmp(l, "ara") ? 0 : !strcmp(l, "eng") ? 1 : 2; }
+static int cmp_os(const void *a, const void *b) { const SubEntry *x = a, *y = b; int rx = lang_rank(x->lang), ry = lang_rank(y->lang); if (rx != ry) return rx - ry; int c = rx == 2 ? strcmp(x->name, y->name) : 0; if (c) return c; if (x->order != y->order) return x->order - y->order; return x->n - y->n; }
+static void entry_lang(SubEntry *e, const char *lang) { snprintf(e->lang, sizeof e->lang, "%s", lang); const char *nm = subs_sub_name(lang);
+  if (nm) snprintf(e->name, sizeof e->name, "%s", nm); else { snprintf(e->name, sizeof e->name, "%s", lang); for (char *p = e->name; *p; p++) if (*p >= 'a' && *p <= 'z') *p -= 32; } }
+static int os_parse(const unsigned char *b, int st, SubEntry *out, int max) {
+  cJSON *j = st == 200 ? net_json(b) : NULL; const cJSON *arr = js_arr(j, "subtitles"), *s; int no = 0; char langs[64][8]; int per[64], nl = 0;
+  if (arr) cJSON_ArrayForEach(s, arr) { if (no >= max) break; const char *url = js_str(s, "url", NULL); char lang[8]; snprintf(lang, sizeof lang, "%s", js_str(s, "lang", "")); for (char *p = lang; *p; p++) if (*p >= 'A' && *p <= 'Z') *p += 32; if (!*lang || !url || strlen(url) >= sizeof out->url) continue;
     int li = -1; for (int i = 0; i < nl; i++) if (!strcmp(langs[i], lang)) li = i; if (li < 0 && nl < 64) { li = nl++; snprintf(langs[li], 8, "%s", lang); per[li] = 0; } if (li < 0) continue;
-    if (++per[li] > 12) continue; SubEntry *e = &out[no++]; snprintf(e->lang, sizeof e->lang, "%s", lang); const char *nm = subs_sub_name(lang);
-    if (nm) snprintf(e->name, sizeof e->name, "%s", nm); else { snprintf(e->name, sizeof e->name, "%s", lang); for (char *p = e->name; *p; p++) if (*p >= 'a' && *p <= 'z') *p -= 32; }
+    if (++per[li] > 12) continue; SubEntry *e = &out[no++]; entry_lang(e, lang);
     snprintf(e->url, sizeof e->url, "%s", url); snprintf(e->addon, sizeof e->addon, "OpenSubtitles"); e->from = SUB_FALLBACK; e->order = 999; e->n = per[li]; subs_entry_facts(e, s); }
-  if (no) qsort(out, no, sizeof *out, cmp_os);
-  r->cb(out, no, j != NULL, r->ud); net_json_free(j); free(r);
-}
+  int ok = j != NULL; net_json_free(j); return ok ? no : -1; }
+/* a field as text whatever its JSON type (a number, a string, the first of a list) */
+static const char *jtext(const cJSON *o, const char *k, char *buf, size_t cap) { const cJSON *v = cJSON_GetObjectItemCaseSensitive(o, k); buf[0] = 0; if (cJSON_IsArray(v)) v = cJSON_GetArrayItem(v, 0); if (cJSON_IsObject(v)) v = cJSON_GetObjectItemCaseSensitive(v, "release_name") ? cJSON_GetObjectItemCaseSensitive(v, "release_name") : NULL;
+  if (cJSON_IsString(v)) snprintf(buf, cap, "%s", v->valuestring); else if (cJSON_IsNumber(v)) snprintf(buf, cap, "%.0f", v->valuedouble); return buf; }
+static const char *lang3(const char *l) { if (!strcasecmp(l, "ar") || !strncasecmp(l, "arab", 4) || !strcasecmp(l, "ara")) return "ara"; if (!strcasecmp(l, "en") || !strncasecmp(l, "engl", 4) || !strcasecmp(l, "eng")) return "eng"; return NULL; }
+static double jnum0(const cJSON *o, const char *k) { const cJSON *v = cJSON_GetObjectItemCaseSensitive(o, k); return cJSON_IsNumber(v) ? v->valuedouble : cJSON_IsString(v) ? atof(v->valuestring) : 0; }
+static int has_ep(const char *n) { for (const char *p = n; *p; p++) if ((*p == 'S' || *p == 's') && p[1] >= '0' && p[1] <= '9') { const char *q = p + 1; while (*q >= '0' && *q <= '9') q++; if ((*q == 'E' || *q == 'e') && q[1] >= '0' && q[1] <= '9') return 1; } return 0; }
+/* the worker thread: SubDL (os 2) or Subsource (os 3) for j->url = "tt0133093" or "tt0903747:1:2" (its type before a space) */
+static void builtin_list(SubJob *j) {
+  char type[16] = "", imdb[24] = ""; int se = 0, ep = 0; sscanf(j->url, "%15s %23[^:]:%d:%d", type, imdb, &se, &ep); int tv = ep > 0 || !strcmp(type, "series");
+  j->got = calloc(48, sizeof *j->got); if (!j->got) return; char k[160]; if (strncmp(imdb, "tt", 2) || !subkeys_get(j->os == 2 ? SK_SUBDL : SK_SUBSRC, k, sizeof k)) { j->status = 0; return; }
+  char hint[16] = ""; if (ep > 0) snprintf(hint, sizeof hint, "#e=S%02dE%02d", se, ep); int per[2] = { 0, 0 }; const char *who = j->os == 2 ? "SubDL" : "Subsource";
+  if (j->os == 2) { char u[600]; size_t len = 0; int st = 0;
+    if (tv && ep > 0) snprintf(u, sizeof u, "https://api.subdl.com/api/v1/subtitles?api_key=%s&imdb_id=%s&type=tv&season_number=%d&episode_number=%d&languages=AR,EN&subs_per_page=30", k, imdb, se, ep);
+    else snprintf(u, sizeof u, "https://api.subdl.com/api/v1/subtitles?api_key=%s&imdb_id=%s&type=movie&languages=AR,EN&subs_per_page=30", k, imdb);
+    unsigned char *b = net_fetch_sync(u, &len, &st, 10000); memset(u, 0, sizeof u); j->status = st; cJSON *js = st == 200 && b ? cJSON_Parse((const char *)b) : NULL; free(b);
+    const cJSON *arr = js_arr(js, "subtitles"), *s; if (js) j->status = 1000;
+    if (arr) cJSON_ArrayForEach(s, arr) { if (j->ngot >= 48) break; char t[600], lg[40]; jtext(s, "language", lg, sizeof lg); const char *l3 = lang3(lg); if (!l3) l3 = lang3(jtext(s, "lang", lg, sizeof lg)); if (!l3) continue;
+      int li = !strcmp(l3, "eng"); if (++per[li] > 12) continue; jtext(s, "url", t, sizeof t); if (!*t) continue; { char *qm = strchr(t, '?'); if (qm) *qm = 0; } /* (its address comes with the key in it: never kept, never shown; the file comes without it) */
+      SubEntry *e = &j->got[j->ngot++]; entry_lang(e, l3); snprintf(e->url, sizeof e->url, "%s%s%s", t[0] == '/' ? "https://dl.subdl.com" : "", t, hint);
+      snprintf(e->addon, sizeof e->addon, "SubDL"); e->from = SUB_FALLBACK; e->order = 1; e->n = per[li]; jtext(s, "release_name", t, sizeof t); if (!*t) jtext(s, "name", t, sizeof t); snprintf(e->rel, sizeof e->rel, "%s", t); }
+    cJSON_Delete(js); }
+  else { char hd[220], u[400]; snprintf(hd, sizeof hd, "X-API-Key: %s", k); size_t len = 0; int st = 0;
+    if (tv) snprintf(u, sizeof u, "https://api.subsource.net/api/v1/movies/search?searchType=imdb&imdb=%s&season=%d", imdb, se > 0 ? se : 1); else snprintf(u, sizeof u, "https://api.subsource.net/api/v1/movies/search?searchType=imdb&imdb=%s", imdb);
+    unsigned char *b = net_fetch_sync_hdr(u, hd, &len, &st, 10000); j->status = st; cJSON *js = st == 200 && b ? cJSON_Parse((const char *)b) : NULL; free(b);
+    char mid[32] = ""; { const cJSON *d = js_arr(js, "data"); const cJSON *f = d ? cJSON_GetArrayItem(d, 0) : NULL; if (f) jtext(f, "movieId", mid, sizeof mid); } cJSON_Delete(js);
+    if (*mid) { snprintf(u, sizeof u, "https://api.subsource.net/api/v1/subtitles?movieId=%s&language=arabic&limit=100", mid); /* (a series: the season's page; its episode picked below) */
+      len = 0; st = 0; b = net_fetch_sync_hdr(u, hd, &len, &st, 10000); j->status = st; js = st == 200 && b ? cJSON_Parse((const char *)b) : NULL; free(b); if (js) j->status = 1000;
+      const cJSON *arr = js_arr(js, "data"), *s;
+      if (arr) cJSON_ArrayForEach(s, arr) { if (j->ngot >= 48) break; char id[32], rel[300], lg[40]; jtext(s, "subtitleId", id, sizeof id); if (!*id) jtext(s, "id", id, sizeof id); if (!*id) continue; jtext(s, "language", lg, sizeof lg); if (*lg && !lang3(lg)) continue;
+        jtext(s, "releaseInfo", rel, sizeof rel); if (!*rel) jtext(s, "release_name", rel, sizeof rel);
+        if (tv && ep > 0 && *rel && jnum0(s, "files") <= 1) { int m = ep_match(rel, strlen(rel), se, ep); if (!m && has_ep(rel)) continue; } /* (one file, another episode's: left out; a season's pack stays, its episode taken from it) */
+        if (++per[0] > 12) continue; SubEntry *e = &j->got[j->ngot++]; entry_lang(e, "ara"); snprintf(e->url, sizeof e->url, "subsrc://%s%s", id, hint);
+        snprintf(e->addon, sizeof e->addon, "Subsource"); e->from = SUB_FALLBACK; e->order = 2; e->n = per[0]; snprintf(e->rel, sizeof e->rel, "%s", rel); }
+      cJSON_Delete(js); }
+    else if (j->status == 200) j->status = 1000; } /* (the title isn't on Subsource: an answer all the same) */
+  memset(k, 0, sizeof k); fprintf(stderr, "[subs] %s: %d Arabic, %d English (%s)\n", who, per[0] > 12 ? 12 : per[0], per[1] > 12 ? 12 : per[1], j->status == 1000 ? "answered" : j->status ? "an error" : "no answer"); }
+static void list_part(SubJob *j) {
+  ListReq *r = j->ud;
+  if (j->os == 1) { SubEntry *tmp = calloc(256, sizeof *tmp); int no = tmp ? os_parse(j->body ? j->body : (const unsigned char *)"", j->status, tmp, 256) : -1; if (no >= 0) { r->ok = 1; for (int i = 0; i < no && r->n < r->cap; i++) r->all[r->n++] = tmp[i]; } free(tmp); }
+  else { if (j->status == 1000) r->ok = 1; for (int i = 0; i < j->ngot && r->n < r->cap; i++) r->all[r->n++] = j->got[i]; }
+  if (--r->pending > 0) return;
+  if (r->n) qsort(r->all, r->n, sizeof *r->all, cmp_os);
+  { int ar = 0; for (int i = 0; i < r->n; i++) if (!strcmp(r->all[i].lang, "ara")) ar++; fprintf(stderr, "[subs] the built-in lists: %d subtitles, %d Arabic (%.1f s)\n", r->n, ar, mono_s() - r->t0); }
+  r->cb(r->all, r->n, r->ok, r->ud); free(r); }
 void subs_list(const char *type, const char *vid, void (*cb)(SubEntry *, int, int, void *), void *ud) {
   char t[96], enc[400], url[600]; addon_urlenc(type, t, sizeof t); addon_urlenc(vid, enc, sizeof enc);
   snprintf(url, sizeof url, "https://opensubtitles-v3.strem.io/subtitles/%s/%s.json", t, enc);
-  ListReq *r = malloc(sizeof *r); r->cb = cb; r->ud = ud; SubJob *j = calloc(1, sizeof *j); j->url = strdup(url); j->list = 1; j->os = 1; j->ud = r; job_start(j);
+  ListReq *r = calloc(1, sizeof *r); r->cb = cb; r->ud = ud; r->cap = 256 + 96; r->all = calloc((size_t)r->cap, sizeof *r->all); r->t0 = mono_s();
+  int ext = !strncmp(vid, "tt", 2); r->pending = 1 + (ext ? 2 : 0);
+  SubJob *j = calloc(1, sizeof *j); j->url = strdup(url); j->list = 1; j->os = 1; j->ud = r; job_start(j);
+  if (ext) for (int w = 2; w <= 3; w++) { char q[300]; snprintf(q, sizeof q, "%s %s", type, vid); SubJob *b = calloc(1, sizeof *b); b->url = strdup(q); b->list = 1; b->os = w; b->ud = r; job_start(b); } /* (OUSWISFLIX: SubDL, Subsource) */
 }
 
 /* ---- the addons' lists: every installed subtitles addon for this video, asked with the file's hash, size and name
