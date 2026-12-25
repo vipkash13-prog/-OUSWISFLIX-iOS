@@ -1442,6 +1442,7 @@ static void page_draw(void) {
   { extern int supportcard_covers(void), crashcard_covers(void); if ((supportcard_covers() || crashcard_covers()) && app_overlay && app_overlay->draw) { app_overlay->draw(); return; } }
   { extern int pstudio_covers(void); if (pstudio_covers() && app_overlay->draw) { app_overlay->draw(); return; } } /* the Player studio's still hides all of it */
   if (whos_covers() && app_overlay && app_overlay->draw) { app_overlay->draw(); return; } /* Who's watching's own page hides all of it */ /* the support card's frosted picture hides all of it */
+  { extern int storyw_covers(void); if (storyw_covers() && app_overlay && app_overlay->draw) { app_overlay->draw(); return; } } /* OUSWISFLIX: the Story World's map, fully in, hides all of it (as the TV's) */
   if (app_overlay && app_overlay->draw && hub_covers_page()) { /* All channels covers it all: only it, and what closes over it */
     for (int k = 0; k < nseenOv; k++) if (seenOv[k] != app_overlay && seenOv[k]->draw && !(ovOpener[k] == app_overlay)) seenOv[k]->draw();
     app_overlay->draw();

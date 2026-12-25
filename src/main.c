@@ -519,6 +519,7 @@ int main(int argc, char **argv) {
       best_choose(ty, vd, strcmp(ty, "series") ? 100 : 45, bf_status, bf_done, NULL); }
 #ifdef SB_PHONE
     if (frame == 4 && getenv("SB_ADDONS")) { char ab[2048]; snprintf(ab, sizeof ab, "%s", getenv("SB_ADDONS")); for (char *sv = NULL, *t = strtok_r(ab, " ", &sv); t; t = strtok_r(NULL, " ", &sv)) sb_addon_install(t, NULL, NULL); } /* OUSWISFLIX, development: these addons installed (the preview without an account) */
+    if (getenv("SB_STORY_AT") && frame == atoi(getenv("SB_STORY_AT"))) { extern void detail_dev_story(void); detail_dev_story(); } /* OUSWISFLIX, development: the Story World over the title page */
     if (getenv("SB_STREAMS_AT") && frame == atoi(getenv("SB_STREAMS_AT"))) { extern void detail_dev_sources(void); detail_dev_sources(); } /* OUSWISFLIX, development: the title page's sources' list */
 #endif
     if (frame == 90 && getenv("SB_OPEN_LIVE")) app_go(SCR_LIVE, NULL, 0); /* development: straight to the channels page */

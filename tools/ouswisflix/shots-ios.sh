@@ -41,6 +41,9 @@ shoots() { local name="$1" secs="$2" open="$3" shots="$4"
   ( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=393x852 SB_DENSITY=2 SB_INSETS=59,34 SB_ALARM="$secs" \
       SB_ADDONS="$ADDONS" SB_OPEN="$open" SB_OPEN_AT=60 SB_STREAMS_AT=110 SB_SCRIPT="900:mmove 1 1" SB_SHOTS="$shots" ./build/phone-mac/stremioorigin-phone > "$OUT/$name.log" 2>&1 ) || true
   echo "== $name: $(ls "$OUT" | grep -c png) pictures so far"; }
+# the Story World over a known series' page (no Gemini key in the preview: the names by the app's machine translation)
+( cd "$ROOT" && SB_ASSETS=assets SB_SKIP_LOGIN=1 SB_PROFSYNC=0 SB_WINDOW=393x852 SB_DENSITY=2 SB_INSETS=59,34 SB_ALARM=120 \
+    SB_OPEN="detail:series:tt0944947" SB_OPEN_AT=60 SB_STORY_AT=110 SB_SCRIPT="230:mclick 360 820" SB_SHOTS="220:$OUT/23-story.png,250:$OUT/24-story-card.png" ./build/phone-mac/stremioorigin-phone > "$OUT/story.log" 2>&1 ) || true
 shoots srcmovie 140 "detail:movie:tt0468569" "105:$OUT/15-film-page.png,200:$OUT/16-film-sources.png,330:$OUT/17-film-sources-later.png"
 shoots srcseries 140 "detail:series:tt0903747" "105:$OUT/18-series-page.png,200:$OUT/19-series-sources.png,330:$OUT/20-series-sources-later.png"
 shootp() { local name="$1" secs="$2" script="$3" shots="$4"

@@ -16,6 +16,7 @@
 #include "core/json.h"
 #include "core/i18n.h"
 #include "core/app.h"
+#include "core/aichain.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -62,6 +63,7 @@ static void init(void) {
   char own[200] = ""; FILE *f = fopen(keyPath, "rb"); if (f) { char t[200]; size_t n = fread(t, 1, sizeof t - 1, f); t[n] = 0; fclose(f); strip_ws(t, own, sizeof own); }
   pthread_mutex_lock(&mu); snprintf(key, sizeof key, "%s", key_ok(own) ? own : builtin); pthread_mutex_unlock(&mu);
   httpd_set_gemini_handler(key_from_phone);
+  ai_init(); /* OUSWISFLIX: the AI after Gemini: its keys and their phone pages beside Gemini's */
 }
 void mtrans_init(void) { pthread_once(&once, init); }
 int mtrans_has_key(void) { mtrans_init(); pthread_mutex_lock(&mu); int h = key[0] != 0; pthread_mutex_unlock(&mu); return h; }
@@ -115,17 +117,16 @@ static void pump(void) {
     if (ms != bs ? ms : ms ? m->qAt < b->qAt : m->at > b->at) b = m; }
   if (!b) return;
   char k[128]; pthread_mutex_lock(&mu); snprintf(k, sizeof k, "%s", key); pthread_mutex_unlock(&mu);
-  int gm = k[0] && now >= gemRest ? gem_model(now) : -1;
-  if (gm >= 0 && (!b->noGem || strlen(b->src) > 480 || now < mmRest)) {
+  int gm = k[0] && now >= gemRest ? gem_model(now) : -1, alt = gm < 0 && ai_alt_ready(); /* OUSWISFLIX: Gemini resting or no key: the others (core/aichain.c) */
+  if ((gm >= 0 || alt) && (!b->noGem || strlen(b->src) > 480 || now < mmRest)) {
     cJSON *rq = cJSON_CreateObject(), *cs = cJSON_AddArrayToObject(rq, "contents"), *c = cJSON_CreateObject(), *ps = cJSON_AddArrayToObject(c, "parts"), *p = cJSON_CreateObject(); cJSON_AddItemToArray(cs, c); cJSON_AddItemToArray(ps, p);
     size_t n = strlen(b->src) + 400; char *pr = malloc(n); if (!pr) { cJSON_Delete(rq); return; }
     snprintf(pr, n, "Translate this text from a film and TV catalogue (a description or an episode title) into natural Modern Standard Arabic. Keep people's names, transliterated as Arabic viewers know them. Reply with the Arabic translation only, nothing else.\n\n%s", b->src);
     cJSON_AddStringToObject(p, "text", pr); free(pr);
     cJSON *gc = cJSON_AddObjectToObject(rq, "generationConfig"); cJSON_AddNumberToObject(gc, "temperature", 0.2);
     char *body = cJSON_PrintUnformatted(rq); cJSON_Delete(rq); if (!body) return;
-    char url[300]; snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", SB_GEMINI_BASE, MODELS[gm]); curModel = gm;
-    char hd[220]; snprintf(hd, sizeof hd, "x-goog-api-key: %s", k);
-    b->st = 2; cur = b; busy = 1; nextAt = now + GAP_GEM; net_post_hdr_t(url, body, "application/json", hd, 30000, gem_cb, NULL); free(body); return; }
+    char url[300] = "", hd[220] = ""; if (gm >= 0) { snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", SB_GEMINI_BASE, MODELS[gm]); curModel = gm; snprintf(hd, sizeof hd, "x-goog-api-key: %s", k); }
+    b->st = 2; cur = b; busy = 1; nextAt = now + GAP_GEM; if (!ai_post("mtrans", gm >= 0 ? url : NULL, gm >= 0 ? hd : NULL, body, 30000, gem_cb, NULL) && cur == b) { cur = NULL; busy = 0; b->st = 1; } memset(hd, 0, sizeof hd); free(body); return; }
   if (now >= mmRest && strlen(b->src) > 480) { b = NULL; for (int i = 0; i < NMT; i++) if (tab[i].st == 1 && now >= tab[i].retryAt && strlen(tab[i].src) <= 480 && (!b || tab[i].at > b->at)) b = &tab[i]; if (!b) return; } /* (a long one waits for Gemini: a short one goes meanwhile) */
   if (now >= mmRest && strlen(b->src) <= 480) { /* MyMemory: no key, short texts */
     char q[1600]; urlenc(b->src, q, sizeof q); char url[1800]; snprintf(url, sizeof url, "https://api.mymemory.translated.net/get?q=%s&langpair=en%%7Car", q);

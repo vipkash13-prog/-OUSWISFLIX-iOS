@@ -8,6 +8,7 @@
 #include "core/subtr.h"
 #include "core/subtrfmt.h"
 #include "core/mtrans.h"
+#include "core/aichain.h"
 #include "core/net.h"
 #include "core/store.h"
 #include "core/app.h"
@@ -88,7 +89,7 @@ static void begin(const Cue *cues, int n, const char *key) {
   FILE *f = fopen(path, "rb"); int kept = 0;
   if (f) { fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET); if (sz > 0 && sz < 4000000) { char *b = malloc((size_t)sz); if (b) { size_t r = fread(b, 1, (size_t)sz, f); kept = subtrfmt_parse(b, r, put, NULL); free(b); } } fclose(f); }
   if (key) for (int i = 0; i < n; i++) if (!L[i].st) { const char *a = memo_get(L[i].src); if (a) { L[i].ar = strdup(a); if (L[i].ar) { L[i].st = 2; doneN++; kept++; } } }
-  char k[128]; if (!mtrans_key_get(k, sizeof k)) { fprintf(stderr, "[subtr] on: %d lines, %d to translate, %d kept on the device\n", n, worth, kept); if (doneN < worth) stop(1, "no Gemini key"); return; }
+  char k[128]; if (!mtrans_key_get(k, sizeof k) && !ai_alt_any()) { fprintf(stderr, "[subtr] on: %d lines, %d to translate, %d kept on the device\n", n, worth, kept); if (doneN < worth) stop(1, "no Gemini key"); return; } /* (OUSWISFLIX: or another one after it: core/aichain.c) */
   fprintf(stderr, "[subtr] on: %d lines, %d to translate, %d kept on the device\n", n, worth, kept);
   if (doneN >= worth) { state = 2; fprintf(stderr, "[subtr] every line in Arabic (from the device)\n"); } }
 
@@ -121,12 +122,11 @@ void subtr_tick(double t) {
   int start = -1; for (int i = 0; i < nL; i++) if (!L[i].st && L[i].e >= t - 2) { start = i; break; } /* the lines just ahead first */
   if (start < 0) for (int i = 0; i < nL; i++) if (!L[i].st) { start = i; break; }                   /* then the ones before */
   if (start < 0) { int left = 0; for (int i = 0; i < nL; i++) if (L[i].st == 1) left = 1; if (!left) { state = 2; fprintf(stderr, "[subtr] every line done: %d of %d in Arabic\n", doneN, nL); } return; }
-  double soon; int gm = pick_model(now, &soon); if (gm == -2) { stop(3, "no model answers"); return; } if (gm < 0) { nextAt = soon; return; }
-  char key[128]; if (!mtrans_key_get(key, sizeof key)) { stop(1, "no Gemini key"); return; }
+  double soon; char key[128]; int hasG = mtrans_key_get(key, sizeof key), gm = hasG ? pick_model(now, &soon) : -2, alt = gm < 0 && ai_alt_ready(); /* OUSWISFLIX: Gemini resting or no key: the others (core/aichain.c) */
+  if (!alt) { if (!hasG && !ai_alt_any()) { stop(1, "no Gemini key"); return; } if (gm == -2 && hasG) { stop(3, "no model answers"); return; } if (gm < 0) { nextAt = gm == -2 ? now + 20 : soon; return; } }
   const char *src[64]; int chars = 0; bN = 0;
   for (int i = start; i < nL && bN < batchMax && bN < 64; i++) { if (L[i].st) continue; int c = (int)strlen(L[i].src); if (bN && chars + c > MAXCH) break; bIdx[bN] = i; src[bN] = L[i].src; bN++; chars += c; }
   char *body = subtrfmt_request(src, bN); if (!body) { bN = 0; nextAt = now + GAP; return; }
   for (int i = 0; i < bN; i++) L[bIdx[i]].st = 1;
-  char url[300]; snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", mtrans_gemini_base(), MODELS[gm]); curModel = gm;
-  char hd[220]; snprintf(hd, sizeof hd, "x-goog-api-key: %s", key);
-  busy = 1; nextAt = now + GAP; net_post_hdr_t(url, body, "application/json", hd, 45000, on_answer, (void *)(uintptr_t)tok); free(body); }
+  char url[300] = "", hd[220] = ""; if (gm >= 0) { snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", mtrans_gemini_base(), MODELS[gm]); curModel = gm; snprintf(hd, sizeof hd, "x-goog-api-key: %s", key); } memset(key, 0, sizeof key);
+  busy = 1; nextAt = now + GAP; if (!ai_post("subtr", gm >= 0 ? url : NULL, gm >= 0 ? hd : NULL, body, 45000, on_answer, (void *)(uintptr_t)tok)) { busy = 0; unask(); } memset(hd, 0, sizeof hd); free(body); }

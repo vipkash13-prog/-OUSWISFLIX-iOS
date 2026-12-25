@@ -35,6 +35,7 @@ void httpd_set_trakt_handler(int (*fn)(const char *key));
 void httpd_set_fanart_handler(int (*fn)(const char *key));
 void httpd_set_gemini_handler(int (*fn)(const char *key)); /* OUSWISFLIX: Gemini's key page (core/mtrans.c) */
 void httpd_set_subkey_handler(int (*fn)(int which, const char *key)); /* OUSWISFLIX: SubDL's (0) and Subsource's (1) key pages (core/subkeys.c) */
+void httpd_set_aikey_handler(int (*fn)(int which, const char *key)); /* OUSWISFLIX: the AI after Gemini's key pages: Groq (0), OpenRouter (1), DeepSeek (2) (core/aichain.c) */
 /* OUSWISFLIX: the Live TV account page ("/xtream"): the server, user name, password and a name; the answer an HTTP code
    (204 kept, 401 the server refused it, 502 no answer, 400 something missing); and its code page ("/xtpin") */
 void httpd_set_xtream_handler(int (*fn)(const char *server, const char *user, const char *pass, const char *name));

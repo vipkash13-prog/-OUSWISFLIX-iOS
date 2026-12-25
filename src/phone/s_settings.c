@@ -24,6 +24,7 @@ void board_invalidate(void); /* (the phone's Home: rows built again on its next 
 #include "core/fanart.h"
 #include "core/mtrans.h"
 #include "core/subkeys.h"
+#include "core/aichain.h"
 #include <pthread.h>
 #include "ui/sound.h"
 #include "ui/text.h"
@@ -574,11 +575,15 @@ typedef struct { const char *name, *what, *where; int (*has)(void), (*own)(void)
 static int fa_has(void) { return fanart_has_key(); } static int gm_has(void) { return mtrans_has_key(); }
 static void fa_clear(void) { fanart_key_clear(); tmdb_relookup(); }
 static int sd_has(void) { char k[8]; return subkeys_get(SK_SUBDL, k, sizeof k); } static int sd_own(void) { return subkeys_own(SK_SUBDL); } static int sd_built(void) { return subkeys_builtin(SK_SUBDL); } static int sd_try(const char *k) { return subkeys_try(SK_SUBDL, k); } static void sd_clear(void) { subkeys_clear(SK_SUBDL); }
+static int gq_has(void) { return ai_alt_own(AI_GROQ) || ai_alt_builtin(AI_GROQ); } static int gq_own(void) { return ai_alt_own(AI_GROQ); } static int gq_built(void) { return ai_alt_builtin(AI_GROQ); } static int gq_try(const char *k) { return ai_key_try(AI_GROQ, k); } static void gq_clear(void) { ai_alt_clear(AI_GROQ); }
+static int or_has(void) { return ai_alt_own(AI_OPENROUTER) || ai_alt_builtin(AI_OPENROUTER); } static int or_own(void) { return ai_alt_own(AI_OPENROUTER); } static int or_built(void) { return ai_alt_builtin(AI_OPENROUTER); } static int or_try(const char *k) { return ai_key_try(AI_OPENROUTER, k); } static void or_clear(void) { ai_alt_clear(AI_OPENROUTER); }
 static int ss_has(void) { char k[8]; return subkeys_get(SK_SUBSRC, k, sizeof k); } static int ss_own(void) { return subkeys_own(SK_SUBSRC); } static int ss_built(void) { return subkeys_builtin(SK_SUBSRC); } static int ss_try(const char *k) { return subkeys_try(SK_SUBSRC, k); } static void ss_clear(void) { subkeys_clear(SK_SUBSRC); }
 static const KeyDef KEYDEFS[] = {
   { "TMDB", "Titles, stories and posters in Arabic", "themoviedb.org", tmdb_has_key, tmdb_own_key, tmdb_builtin, tmdb_key_try, tmdb_key_clear },
   { "Fanart.tv", "Arabic logos and backdrops", "fanart.tv", fa_has, fanart_own_key, fanart_builtin, fanart_key_try, fa_clear },
   { "Gemini", "Machine translation into Arabic", "aistudio.google.com", gm_has, mtrans_own_key, mtrans_builtin, mtrans_key_try, mtrans_key_clear },
+  { "Groq", "Machine translation when Gemini's allowance is spent", "console.groq.com", gq_has, gq_own, gq_built, gq_try, gq_clear },
+  { "OpenRouter", "Machine translation when Gemini's allowance is spent", "openrouter.ai", or_has, or_own, or_built, or_try, or_clear },
   { "SubDL", "Arabic subtitles", "subdl.com", sd_has, sd_own, sd_built, sd_try, sd_clear },
   { "Subsource", "Arabic subtitles", "subsource.net", ss_has, ss_own, ss_built, ss_try, ss_clear },
 };

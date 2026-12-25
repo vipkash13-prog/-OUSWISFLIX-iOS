@@ -123,6 +123,9 @@ static const char *imdb_of_meta(void) { const char *m = js_str(D.meta, "imdb_id"
 static const char *svid_movie(void) { static char o[SB_VID]; const char *t = imdb_of_meta(); if (strncmp(D.it.id, "tt", 2) && !strncmp(D.it.id, "tmdb:", 5) && t) { snprintf(o, sizeof o, "%s", t); return o; } return D.it.id; }
 static const char *svid_ep(int k) { static char o[SB_VID]; const Ep *e = &D.eps[k]; const char *t = imdb_of_meta();
   if (!strncmp(e->id, "tmdb:", 5) && t && e->sn >= 0 && e->ep > 0) { snprintf(o, sizeof o, "%s:%d:%d", t, e->sn, e->ep); return o; } return e->id; }
+/* OUSWISFLIX: the Story World (the TV's map of the characters), over this page */
+static void story_act(int a, int b) { (void)a; (void)b; extern void storyw_open(const char *, const char *, const char *, const char *, const char *);
+  char yr[8]; snprintf(yr, sizeof yr, "%.4s", js_str(D.meta, "releaseInfo", js_str(D.meta, "year", ""))); storyw_open(is_series() ? "series" : "movie", D.it.id, D.it.name, js_str(D.meta, "name", D.it.name), yr); }
 static void open_streams_for_play(void) { if (!is_series()) { ph_streams_pick(&D.it, svid_movie(), NULL); return; }
   int k = place_k(); if (k < 0) return; char nm[300]; ep_name(k, nm, sizeof nm); ph_streams_pick(&D.it, svid_ep(k), nm); }
 void title_play(int a, int b) { (void)a; (void)b; if (hold_ended()) return;
@@ -400,13 +403,13 @@ static void draw(void) { ph_fly_ready(&D.it); title_loc();
      Download, My List, Trailer, Watched, Similar. All there from the start (no row that grows as things arrive) */
   { static Scroll pv; float h = 76, gap = 12, x = PAD - pv.pos, x0 = x; int hasTr = !D.gotMeta || trailer_available(D.meta, D.it.id);
     int mk = taste_mark(D.it.id); /* (Taste: this profile's mark, cycled by the pill after Watched) */
-    const char *ic[8] = { "play", "ph_down", lib_has(D.it.id) ? "ph_lib" : "ph_plus" /* (in the Library: its own sign, the bar's; the tick is Watched's alone) */, "trailer", lib_is_marked_watched(&D.it) ? "check" : "eye", taste_mark_icon(mk), "collection", "similar" };
-    char rl[120]; snprintf(rl, sizeof rl, "%s%s%s", T("Resume"), resLeft[0] ? "  \xc2\xb7  " : "", resLeft); const char *lb[8] = { resume ? rl : T("Play"), T("Download"), T("My List"), T("Trailer"), T("Watched"), taste_mark_name(mk), T("Collection"), T("Similar") };
-    HitFn fn[8] = { resume ? resume_act : title_play, dl_act, list_act, trailer_act, seen_act, mark_act, coll_open, similar_act };
-    static Tween onT[8]; static unsigned onG; if (onG != D.gen) { onG = D.gen; for (int q = 0; q < 8; q++) tween_set(&onT[q], (q == 2 && lib_has(D.it.id)) || (q == 4 && lib_is_marked_watched(&D.it)) || (q == 5 && mk != TASTE_NONE)); } /* (opened: as they are, no animation) */
+    const char *ic[9] = { "play", "ph_down", lib_has(D.it.id) ? "ph_lib" : "ph_plus" /* (in the Library: its own sign, the bar's; the tick is Watched's alone) */, "trailer", lib_is_marked_watched(&D.it) ? "check" : "eye", taste_mark_icon(mk), "collection", "similar", "story_map" };
+    char rl[120]; snprintf(rl, sizeof rl, "%s%s%s", T("Resume"), resLeft[0] ? "  \xc2\xb7  " : "", resLeft); const char *lb[9] = { resume ? rl : T("Play"), T("Download"), T("My List"), T("Trailer"), T("Watched"), taste_mark_name(mk), T("Collection"), T("Similar"), T("Story World") };
+    HitFn fn[9] = { resume ? resume_act : title_play, dl_act, list_act, trailer_act, seen_act, mark_act, coll_open, similar_act, story_act };
+    static Tween onT[9]; static unsigned onG; if (onG != D.gen) { onG = D.gen; for (int q = 0; q < 8; q++) tween_set(&onT[q], (q == 2 && lib_has(D.it.id)) || (q == 4 && lib_is_marked_watched(&D.it)) || (q == 5 && mk != TASTE_NONE)); } /* (opened: as they are, no animation) */
     int nfl = !ph_tablet() && SB_W <= SB_H; /* OUSWISFLIX: a phone upright, as Netflix's title page: Play and Download across the page, one over the other, then the others as signs with their names under them */
-    if (nfl) { float fw = SB_W - 2 * PAD, bh = 78; int vis[8], nv = 0;
-      for (int i = 1; i < 8; i++) { if (i == 2) continue; /* (OUSWISFLIX: My List is the circle beside Play; Download among the signs) */ if (i == 3 && !hasTr) continue; if (i == 5 && (!SB_TASTE_MARKS || strncmp(D.it.id, "tt", 2))) continue; if (i == 6 && !CL.key[0]) continue; vis[nv++] = i; }
+    if (nfl) { float fw = SB_W - 2 * PAD, bh = 78; int vis[9], nv = 0;
+      for (int i = 1; i < 9; i++) { if (i == 8 && (strncmp(D.it.id, "tt", 2) || !tmdb_has_key())) continue; /* (OUSWISFLIX: the Story World, every film and series TMDB knows, as the TV's) */ if (i == 2) continue; /* (OUSWISFLIX: My List is the circle beside Play; Download among the signs) */ if (i == 3 && !hasTr) continue; if (i == 5 && (!SB_TASTE_MARKS || strncmp(D.it.id, "tt", 2))) continue; if (i == 6 && !CL.key[0]) continue; vis[nv++] = i; }
       /* OUSWISFLIX: as Apple's TV app: Play (or Resume) a wide white pill, My List a glass circle beside it */
       { float cs = bh, pw = fw - cs - 14, bx = PAD, by = y, pk = press_k(bx, by, pw, bh), hk = mainHold, ks = 1 - 0.03f * pk + 0.04f * hk * hk * (3 - 2 * hk); gfx_scale_push(ks, ks, bx + pw / 2, by + bh / 2);
         gfx_rrect(bx, by, pw, bh, bh / 2, WHITE_A(245)); uint32_t c = RGB(14, 12, 20); const char *lab = lb[0];
@@ -530,6 +533,7 @@ Screen phDetail = { enter, leave, key, tick, draw, focused, NULL, NULL, origin, 
 const char *detail_id(void) { return SCR == SCR_DETAIL ? D.it.id : ""; }
 void detail_open_streams(const char *vid) { for (int k = 0; k < D.ne; k++) if (!strcmp(D.eps[k].id, vid)) { ep_act(k, 0); return; } ph_streams_show(&D.it, !strcmp(vid, D.it.id) ? svid_movie() : vid, NULL); }
 /* development (SB_STREAMS_AT): the sources' list as the page's own button opens it: the film, else the episode it would play */
+void detail_dev_story(void) { if (D.gotMeta) story_act(0, 0); } /* OUSWISFLIX, development (SB_STORY_AT): the Story World */
 void detail_dev_sources(void) { if (D.gotMeta) open_streams_for_play(); }
 void detail_refresh_watched(void) { cJSON *lit = lib_get(D.it.id); if ((lit || tw_on()) && D.watched && D.meta) lib_ep_watched_map(lit, js_arr(D.meta, "videos"), D.watched); }
 void detail_paint_lib(void) {}
